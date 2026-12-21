@@ -11,6 +11,7 @@ import (
 
 	"github.com/theawakener0/Zod/ast"
 	"github.com/theawakener0/Zod/code"
+	tk "github.com/theawakener0/Zod/token"
 )
 
 type ObjectType string
@@ -141,6 +142,12 @@ func (rv *ReturnValue) Inspect() string {
 
 type Error struct {
 	Message string
+	// Pos is where the error originated (zero if unknown). Trace holds
+	// call-site positions, innermost first, starting with the origin.
+	// These are structured metadata: Message stays raw so try() results
+	// are unaffected; formatting happens at the uncaught boundary.
+	Pos   tk.Pos
+	Trace []tk.Pos
 }
 
 func (e *Error) Type() ObjectType {
@@ -362,6 +369,11 @@ type CompiledFunction struct {
 	Instructions code.Instructions
 	NumLocals    int
 	NumParams    int
+	// Positions parallel Instructions by byte offset: Positions[i] is the
+	// source position of the instruction at byte offset i (interior bytes
+	// repeat the instruction's position). May be nil for synthesized
+	// functions (e.g. in tests), meaning "no positions available".
+	Positions []tk.Pos
 }
 
 func (cf *CompiledFunction) Type() ObjectType {

@@ -11,6 +11,66 @@ type Node interface {
 	String()		string
 }
 
+// PosOf returns the source position of node's token, or the zero Pos for
+// nodes that carry no token (Program, HashLiteralPair) and for nil.
+func PosOf(node Node) tk.Pos {
+	switch n := node.(type) {
+	case *LetStatement:
+		return n.Token.Pos
+	case *AssignStatement:
+		return n.Token.Pos
+	case *ReturnStatement:
+		return n.Token.Pos
+	case *ExpressionStatement:
+		return n.Token.Pos
+	case *BreakStatement:
+		return n.Token.Pos
+	case *ContinueStatement:
+		return n.Token.Pos
+	case *IntegerLiteral:
+		return n.Token.Pos
+	case *FloatLiteral:
+		return n.Token.Pos
+	case *PrefixExpression:
+		return n.Token.Pos
+	case *InfixExpression:
+		return n.Token.Pos
+	case *Boolean:
+		return n.Token.Pos
+	case *NullLiteral:
+		return n.Token.Pos
+	case *BlockStatement:
+		return n.Token.Pos
+	case *IfExpression:
+		return n.Token.Pos
+	case *FunctionLiteral:
+		return n.Token.Pos
+	case *CallExpression:
+		return n.Token.Pos
+	case *StringLiteral:
+		return n.Token.Pos
+	case *ForExpression:
+		return n.Token.Pos
+	case *PostfixExpression:
+		return n.Token.Pos
+	case *LoopExpression:
+		return n.Token.Pos
+	case *ArrayLiteral:
+		return n.Token.Pos
+	case *IndexExpression:
+		return n.Token.Pos
+	case *HashLiteral:
+		return n.Token.Pos
+	case *Identifier:
+		return n.Token.Pos
+	case *ImportStatement:
+		return n.Token.Pos
+	case *PropertyExpression:
+		return n.Token.Pos
+	}
+	return tk.Pos{}
+}
+
 type Statement interface {
 	Node 
 	statementNode()

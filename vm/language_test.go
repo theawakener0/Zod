@@ -213,17 +213,17 @@ func TestHashBuiltinsVM(t *testing.T) {
 
 func TestHashBuiltinErrorsVM(t *testing.T) {
 	tests := []vmTestCase{
-		{`insert({"a": 1})`, "wrong number of arguments. got=1, want=3"},
-		{`insert([1, 2], "a", 1)`, "argument to `insert` not supported. got=ARRAY"},
+		{`insert({"a": 1})`, "1:7: wrong number of arguments. got=1, want=3"},
+		{`insert([1, 2], "a", 1)`, "1:7: argument to `insert` not supported. got=ARRAY"},
 		// VM functions are CLOSURE_OBJ values, so the hash-key error names
 		// CLOSURE.
-		{`insert({}, fn(x) { x }, 1)`, "unusable as hash key: CLOSURE"},
-		{`remove({"a": 1})`, "wrong number of arguments. got=1, want=2"},
-		{`remove(5, "a")`, "argument to `remove` not supported. got=INTEGER"},
-		{`keys(1)`, "argument to `keys` not supported. got=INTEGER"},
-		{`vals("str")`, "argument to `vals` not supported. got=STRING"},
-		{`contains(1, 1)`, "argument to `contains` not supported. got=INTEGER"},
-		{`let h = {}; h["a"] += 1`, "key not found: a"},
+		{`insert({}, fn(x) { x }, 1)`, "1:7: unusable as hash key: CLOSURE"},
+		{`remove({"a": 1})`, "1:7: wrong number of arguments. got=1, want=2"},
+		{`remove(5, "a")`, "1:7: argument to `remove` not supported. got=INTEGER"},
+		{`keys(1)`, "1:5: argument to `keys` not supported. got=INTEGER"},
+		{`vals("str")`, "1:5: argument to `vals` not supported. got=STRING"},
+		{`contains(1, 1)`, "1:9: argument to `contains` not supported. got=INTEGER"},
+		{`let h = {}; h["a"] += 1`, "1:20: key not found: a"},
 	}
 
 	runVMErrorTests(t, tests)
@@ -288,7 +288,7 @@ func TestLoopVariableDoesNotLeakVM(t *testing.T) {
 	tests := []vmTestCase{
 		{
 			`let x = 0; for (i := 0; i < 3; i++) { x = x + 1 }; if (i == 3) { x = 100 }; x`,
-			"identifier not found: i",
+			"1:56: identifier not found: i",
 		},
 	}
 
@@ -297,9 +297,9 @@ func TestLoopVariableDoesNotLeakVM(t *testing.T) {
 
 func TestBreakContinueOutsideLoopVM(t *testing.T) {
 	tests := []vmTestCase{
-		{"break;", "break used outside of loop"},
-		{"continue;", "continue used outside of loop"},
-		{"let f = fn() { break; }; f();", "break used outside of loop"},
+		{"break;", "1:1: break used outside of loop"},
+		{"continue;", "1:1: continue used outside of loop"},
+		{"let f = fn() { break; }; f();", "1:16: break used outside of loop"},
 	}
 
 	runVMErrorTests(t, tests)
@@ -392,11 +392,11 @@ func TestMatrixFloatDimensionsVM(t *testing.T) {
 
 func TestMatrixErrorsVM(t *testing.T) {
 	tests := []vmTestCase{
-		{`matrix(2, 3, [1, 2, 3])`, "array length does not match matrix dimensions. got=3, want=6"},
-		{`matrix(0, 3, [])`, "matrix dimensions must be positive. got=0, 3"},
-		{`matrix(2, 2, ["a", "b", "c", "d"])`, "matrix elements must be integers or floats. got=STRING"},
-		{`matrix(2, 2, [1, 2, 3, 4]) + matrix(3, 3, [1, 1, 1, 1, 1, 1, 1, 1, 1])`, "matrix dimension mismatch for +: 2x2 vs 3x3"},
-		{`matrix(2, 2, [1, 2, 3, 4]) * matrix(3, 3, [1, 1, 1, 1, 1, 1, 1, 1, 1])`, "matrix dimension mismatch for multiplication: 2x2 vs 3x3"},
+		{`matrix(2, 3, [1, 2, 3])`, "1:7: array length does not match matrix dimensions. got=3, want=6"},
+		{`matrix(0, 3, [])`, "1:7: matrix dimensions must be positive. got=0, 3"},
+		{`matrix(2, 2, ["a", "b", "c", "d"])`, "1:7: matrix elements must be integers or floats. got=STRING"},
+		{`matrix(2, 2, [1, 2, 3, 4]) + matrix(3, 3, [1, 1, 1, 1, 1, 1, 1, 1, 1])`, "1:28: matrix dimension mismatch for +: 2x2 vs 3x3"},
+		{`matrix(2, 2, [1, 2, 3, 4]) * matrix(3, 3, [1, 1, 1, 1, 1, 1, 1, 1, 1])`, "1:28: matrix dimension mismatch for multiplication: 2x2 vs 3x3"},
 	}
 
 	runVMErrorTests(t, tests)
@@ -446,6 +446,25 @@ func TestTryWrongArgCountVM(t *testing.T) {
 	if message.Value != "wrong number of arguments. got=0, want=1" {
 		t.Errorf("try() error message wrong. got=%q", message.Value)
 	}
+}
+
+func TestRuntimeErrorPositionsAndTraceVM(t *testing.T) {
+	tests := []vmTestCase{
+		{
+			"let x = 10;\nlet y = 0;\nx / y",
+			"3:3: division by zero",
+		},
+		{
+			"let f = fn() { 1 / 0 };\nlet g = fn() { f() };\ng()",
+			"1:18: division by zero\n  called from 2:17\n  called from 3:2",
+		},
+		{
+			`let h = {}; h["a"] += 1`,
+			"1:20: key not found: a",
+		},
+	}
+
+	runVMErrorTests(t, tests)
 }
 
 func TestNilReturningStatementsVM(t *testing.T) {

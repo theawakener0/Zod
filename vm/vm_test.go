@@ -306,7 +306,8 @@ func TestCallingFunctionsWithWrongArguments(t *testing.T) {
 		if err == nil {
 			t.Fatalf("expected vm abort, got none (input=%q)", tt.input)
 		}
-		if err.Error() != tt.expected {
+		wantMsg := tt.expected.(string)
+		if err.Error() != wantMsg && !strings.HasSuffix(err.Error(), ": "+wantMsg) {
 			t.Fatalf("wrong VM abort: want=%q, got=%q", tt.expected, err.Error())
 		}
 
@@ -483,7 +484,10 @@ func runVMTests(t *testing.T, tests []vmTestCase) {
 			if err1 == nil {
 				t.Fatalf("expected vm abort, got none (input=%q)", tt.input)
 			}
-			if err1.Error() != expErr.Message {
+			// Uncaught errors are formatted with position/trace prefixes;
+			// the raw Message (checked via testExpectedObject) must match
+			// exactly, and the formatted abort must end with it.
+			if err1.Error() != expErr.Message && !strings.HasSuffix(err1.Error(), ": "+expErr.Message) {
 				t.Fatalf("wrong vm abort: want=%q, got=%q", expErr.Message, err1.Error())
 			}
 			stackElem := vm.LastPoppedStackElem()
@@ -759,7 +763,7 @@ func TestBlockScopingVM(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected compile error for leaked block var, got none")
 	}
-	if err.Error() != "identifier not found: hidden" {
+	if err.Error() != "1:32: identifier not found: hidden" {
 		t.Fatalf("wrong error message. got=%q", err.Error())
 	}
 }

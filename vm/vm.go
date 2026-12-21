@@ -14,6 +14,7 @@ import (
 	obj "github.com/theawakener0/Zod/object"
 	"github.com/theawakener0/Zod/parser"
 	zstdlib "github.com/theawakener0/Zod/stdlib"
+	tk "github.com/theawakener0/Zod/token"
 )
 
 // errUnwound signals that execution was redirected to a try() guard; Run
@@ -60,7 +61,7 @@ type tryGuard struct {
 
 func New(bytecode *compiler.Bytecode) *VM {
 	globals := make([]obj.Object, GlobalsSize)
-	mainFn := &obj.CompiledFunction{Instructions: bytecode.Instructions}
+	mainFn := &obj.CompiledFunction{Instructions: bytecode.Instructions, Positions: bytecode.Positions}
 	mainClosure := &obj.Closure{Fn: mainFn, Globals: globals, Constants: bytecode.Constant}
 	mainFrame := NewFrame(mainClosure, 0, globals)
 
@@ -118,6 +119,7 @@ func (vm *VM) Run() error {
 		frame.ip++
 
 		ip := frame.ip
+		frame.curPos = frame.posAt(ip)
 		op := code.Opcode(ins[ip])
 
 		switch op {
@@ -238,7 +240,7 @@ func (vm *VM) Run() error {
 
 			currentClosure := frame.cl
 			if int(freeIndex) < 0 || int(freeIndex) >= len(currentClosure.Free) {
-				return fmt.Errorf("free variable index out of range: %d", freeIndex)
+				return vm.currentError("free variable index out of range: %d", freeIndex)
 			}
 			v := vm.pop()
 			if handled, err := handleAbort(v); err != nil {
@@ -487,7 +489,7 @@ func (vm *VM) Run() error {
 
 			currentClosure := frame.cl
 			if int(freeIndex) < 0 || int(freeIndex) >= len(currentClosure.Free) {
-				return fmt.Errorf("free variable index out of range: %d", freeIndex)
+				return vm.currentError("free variable index out of range: %d", freeIndex)
 			}
 
 			slot := currentClosure.Free[freeIndex]
@@ -520,7 +522,7 @@ func (vm *VM) Run() error {
 			}
 		case code.OpDup:
 			if vm.sp == 0 {
-				return fmt.Errorf("stack underflow on OpDup")
+				return vm.currentError("stack underflow on OpDup")
 			}
 
 			err := vm.push(vm.stack[vm.sp-1])
@@ -532,14 +534,14 @@ func (vm *VM) Run() error {
 			frame.ip += 2
 			spec, ok := constants[constIndex].(*obj.ImportSpec)
 			if !ok {
-				return fmt.Errorf("not an import spec: %+v", constants[constIndex])
+				return vm.currentError("not an import spec: %+v", constants[constIndex])
 			}
 			res := vm.executeImport(spec)
 			if errObj, ok := res.(*obj.Error); ok {
 				if err := vm.push(errObj); err != nil {
 					return err
 				}
-				return fmt.Errorf("%s", errObj.Message)
+				return fmt.Errorf("%s", formatError(errObj))
 			}
 			if err := vm.push(res); err != nil {
 				return err
@@ -567,7 +569,83 @@ func (vm *VM) Run() error {
 	return nil
 }
 
+// collectTrace snapshots the current call stack, innermost frame first,
+// as source positions. Frames without position info are skipped.
+func (vm *VM) collectTrace() []tk.Pos {
+	var trace []tk.Pos
+	for i := vm.frameIndex - 1; i >= 0; i-- {
+		if vm.frames[i] == nil {
+			continue
+		}
+		if p := vm.frames[i].curPos; p.Valid() {
+			trace = append(trace, p)
+		}
+	}
+	return trace
+}
+
+// formatWithTrace renders msg with an origin position and an optional
+// "called from" trace (trace[0] is the origin itself and is not repeated).
+func formatWithTrace(msg string, pos tk.Pos, trace []tk.Pos) string {
+	if !pos.Valid() && len(trace) > 0 {
+		pos = trace[0]
+	}
+	if !pos.Valid() {
+		return msg
+	}
+	var sb strings.Builder
+	sb.WriteString(pos.String())
+	sb.WriteString(": ")
+	sb.WriteString(msg)
+	for i, p := range trace {
+		if i == 0 && p == pos {
+			continue
+		}
+		sb.WriteString("\n  called from ")
+		sb.WriteString(p.String())
+	}
+	return sb.String()
+}
+
+// formatError renders an obj.Error with its stamped position and trace.
+func formatError(errObj *obj.Error) string {
+	return formatWithTrace(errObj.Message, errObj.Pos, errObj.Trace)
+}
+
+// currentError formats a Go error at the current instruction position.
+func (vm *VM) currentError(format string, args ...any) error {
+	msg := fmt.Sprintf(format, args...)
+	var pos tk.Pos
+	if vm.frameIndex > 0 {
+		pos = vm.currentFrame().curPos
+	}
+	return fmt.Errorf("%s", formatWithTrace(msg, pos, vm.collectTrace()))
+}
+
+// stampError records origin position and call trace on an error the
+// first time it surfaces, exactly once. Re-pushes during try() unwinding
+// keep the original stamp.
+func (vm *VM) stampError(o obj.Object) {
+	errObj, ok := o.(*obj.Error)
+	if !ok || errObj == nil || errObj.Pos.Valid() || len(errObj.Trace) > 0 {
+		return
+	}
+	if vm.frameIndex > 0 {
+		errObj.Pos = vm.currentFrame().curPos
+		errObj.Trace = vm.collectTrace()
+	}
+}
+
+// placeStack writes o to the top stack slot (the slot vacated by the
+// operands just popped) and records it as lastPopped, stamping errors.
+func (vm *VM) placeStack(o obj.Object) {
+	vm.stampError(o)
+	vm.stack[vm.sp] = o
+	vm.lastPopped = o
+}
+
 func (vm *VM) push(o obj.Object) error {
+	vm.stampError(o)
 	if vm.sp >= len(vm.stack) {
 		vm.growStack(vm.sp + 1)
 	}
@@ -1354,24 +1432,20 @@ func (vm *VM) executeSingleIndexAssign(kind int) error {
 		val = Null
 	}
 	if errObj, ok := left.(*obj.Error); ok {
-		vm.stack[vm.sp] = errObj
-		vm.lastPopped = errObj
+		vm.placeStack(errObj)
 		return nil
 	}
 	if errObj, ok := index.(*obj.Error); ok {
-		vm.stack[vm.sp] = errObj
-		vm.lastPopped = errObj
+		vm.placeStack(errObj)
 		return nil
 	}
 	if errObj, ok := val.(*obj.Error); ok {
-		vm.stack[vm.sp] = errObj
-		vm.lastPopped = errObj
+		vm.placeStack(errObj)
 		return nil
 	}
 
 	result := vm.singleIndexAssign(left, index, val, kind)
-	vm.stack[vm.sp] = result
-	vm.lastPopped = result
+	vm.placeStack(result)
 	return nil
 }
 
@@ -1489,8 +1563,7 @@ func (vm *VM) executeDeepIndexAssign(kind, depth int) error {
 	}
 	for _, o := range append([]obj.Object{root, val}, keys...) {
 		if errObj, ok := o.(*obj.Error); ok && errObj != nil {
-			vm.stack[vm.sp] = errObj
-			vm.lastPopped = errObj
+			vm.placeStack(errObj)
 			return nil
 		}
 	}
@@ -1501,8 +1574,7 @@ func (vm *VM) executeDeepIndexAssign(kind, depth int) error {
 	// matrix can only ever be the second-to-last container.
 	if mat, ok := cur.(*obj.Matrix); ok && depth == 2 {
 		result := vm.matrixCellAssign(mat, keys[0], keys[1], val, kind)
-		vm.stack[vm.sp] = result
-		vm.lastPopped = result
+		vm.placeStack(result)
 		return nil
 	}
 	for i := 0; i < depth-1; i++ {
@@ -1511,15 +1583,13 @@ func (vm *VM) executeDeepIndexAssign(kind, depth int) error {
 		}
 		cur = vm.pop()
 		if errObj, ok := cur.(*obj.Error); ok && errObj != nil {
-			vm.stack[vm.sp] = errObj
-			vm.lastPopped = errObj
+			vm.placeStack(errObj)
 			return nil
 		}
 	}
 
 	result := vm.singleIndexAssign(cur, keys[depth-1], val, kind)
-	vm.stack[vm.sp] = result
-	vm.lastPopped = result
+	vm.placeStack(result)
 	return nil
 }
 
@@ -1625,7 +1695,7 @@ func (vm *VM) currentFrame() *Frame {
 
 func (vm *VM) pushFrame(f *Frame) error {
 	if vm.frameIndex >= MaxFrames {
-		return fmt.Errorf("maximum call depth exceeded")
+		return vm.currentError("maximum call depth exceeded")
 	}
 	vm.frames[vm.frameIndex] = f
 	vm.frameIndex++
@@ -1728,7 +1798,7 @@ func (vm *VM) boundaryError(v obj.Object) error {
 		return nil
 	}
 	if len(vm.tryGuards) == 0 {
-		return fmt.Errorf("%s", errObj.Message)
+		return fmt.Errorf("%s", formatError(errObj))
 	}
 	g := vm.tryGuards[len(vm.tryGuards)-1]
 	if g.frameIdx == vm.frameIndex-1 {
@@ -1808,7 +1878,7 @@ func (vm *VM) pushClosure(constIndex, numFree int) error {
 	constant := vm.constant[constIndex]
 	function, ok := constant.(*obj.CompiledFunction)
 	if !ok {
-		return fmt.Errorf("not a function: %+v", constant)
+		return vm.currentError("not a function: %+v", constant)
 	}
 
 	free := make([]obj.Object, numFree)

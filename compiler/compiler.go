@@ -13,6 +13,7 @@ import (
 	obj "github.com/theawakener0/Zod/object"
 	"github.com/theawakener0/Zod/parser"
 	zstdlib "github.com/theawakener0/Zod/stdlib"
+	tk "github.com/theawakener0/Zod/token"
 )
 
 type EmittedInstruction struct {
@@ -22,6 +23,7 @@ type EmittedInstruction struct {
 
 type CompilationScope struct {
 	instructions        code.Instructions
+	positions           []tk.Pos
 	lastInstruction     EmittedInstruction
 	previousInstruction EmittedInstruction
 }
@@ -52,13 +54,30 @@ type Compiler struct {
 	// emitting; Compile surfaces it as an error instead of silently
 	// truncating operands.
 	compileErr error
+
+	// curPos is the source position of the node currently being compiled,
+	// saved/restored around recursive Compile calls. The deferred-error
+	// helpers (emit/addConstant/changeOperand) report against it.
+	curPos tk.Pos
+}
+
+// errorAt formats an error prefixed with pos when pos is valid.
+func (c *Compiler) errorAt(pos tk.Pos, format string, args ...any) error {
+	msg := fmt.Sprintf(format, args...)
+	if pos.Valid() {
+		return fmt.Errorf("%s: %s", pos, msg)
+	}
+	return fmt.Errorf("%s", msg)
 }
 
 type Bytecode struct {
 	Instructions code.Instructions
-	Constant     []obj.Object
-	Exports      map[string]int
-	AllSymbols   map[string]int
+	// Positions parallels Instructions by byte offset (see
+	// obj.CompiledFunction.Positions).
+	Positions  []tk.Pos
+	Constant   []obj.Object
+	Exports    map[string]int
+	AllSymbols map[string]int
 }
 
 func isTopLevel(c *Compiler) bool { return c.scopesIndex == 0 && c.symbolTable.Outer == nil }
@@ -89,6 +108,11 @@ func (c *Compiler) Compile(node ast.Node) error {
 	if c.compileErr != nil {
 		return c.compileErr
 	}
+	prevPos := c.curPos
+	if p := ast.PosOf(node); p.Valid() {
+		c.curPos = p
+	}
+	defer func() { c.curPos = prevPos }()
 	switch node := node.(type) {
 	case *ast.Program:
 		c.predefineTopLevel(node)
@@ -182,7 +206,7 @@ func (c *Compiler) Compile(node ast.Node) error {
 
 		freeSymbols := c.symbolTable.FreeSymbols
 		numLocals := c.symbolTable.numDefinitions
-		instructions := c.leaveScope()
+		instructions, positions := c.leaveScope()
 
 		for _, s := range freeSymbols {
 			switch s.Scope {
@@ -199,7 +223,7 @@ func (c *Compiler) Compile(node ast.Node) error {
 			}
 		}
 
-		compiledFn := &obj.CompiledFunction{Instructions: instructions, NumLocals: numLocals, NumParams: len(node.Parameters)}
+		compiledFn := &obj.CompiledFunction{Instructions: instructions, Positions: positions, NumLocals: numLocals, NumParams: len(node.Parameters)}
 		fnIndex := c.addConstant(compiledFn)
 		c.emit(code.OpClosure, fnIndex, len(freeSymbols))
 	case *ast.ReturnStatement:
@@ -211,20 +235,20 @@ func (c *Compiler) Compile(node ast.Node) error {
 		c.emit(code.OpReturnValue)
 	case *ast.BreakStatement:
 		if len(c.loops) == 0 {
-			return fmt.Errorf("break used outside of loop")
+			return c.errorAt(node.Token.Pos, "break used outside of loop")
 		}
 		pos := c.emit(code.OpJump, 9999)
 		c.loops[len(c.loops)-1].breakJumps = append(c.loops[len(c.loops)-1].breakJumps, pos)
 	case *ast.ContinueStatement:
 		if len(c.loops) == 0 {
-			return fmt.Errorf("continue used outside of loop")
+			return c.errorAt(node.Token.Pos, "continue used outside of loop")
 		}
 		pos := c.emit(code.OpJump, 9999)
 		c.loops[len(c.loops)-1].continueJumps = append(c.loops[len(c.loops)-1].continueJumps, pos)
 	case *ast.CallExpression:
 		if ident, ok := node.Function.(*ast.Identifier); ok && ident.Value == "try" {
 			if len(node.Arguments) != 1 {
-				tryErr := &obj.Error{Message: fmt.Sprintf("wrong number of arguments. got=%d, want=1", len(node.Arguments))}
+				tryErr := &obj.Error{Message: fmt.Sprintf("wrong number of arguments. got=%d, want=1", len(node.Arguments)), Pos: ident.Token.Pos}
 				enterPos := c.emit(code.OpTryEnter, 9999)
 				c.emit(code.OpConstant, c.addConstant(tryErr))
 				tryPos := c.emit(code.OpTry)
@@ -358,13 +382,13 @@ func (c *Compiler) Compile(node ast.Node) error {
 		case ">=":
 			c.emit(code.OpGreaterThanEqual)
 		default:
-			return fmt.Errorf("unknown operator %s", node.Opt)
+			return c.errorAt(node.Token.Pos, "unknown operator %s", node.Opt)
 		}
 	case *ast.PrefixExpression:
 		if node.Opt == "++" || node.Opt == "--" {
 			ident, ok := node.Right.(*ast.Identifier)
 			if !ok {
-				return fmt.Errorf("++/-- requires identifier")
+				return c.errorAt(node.Token.Pos, "++/-- requires identifier")
 			}
 			return c.compileIncrementDecrement(ident, node.Opt, false)
 		}
@@ -380,17 +404,17 @@ func (c *Compiler) Compile(node ast.Node) error {
 		case "-":
 			c.emit(code.OpMinus)
 		default:
-			return fmt.Errorf("unknown operator %s", node.Opt)
+			return c.errorAt(node.Token.Pos, "unknown operator %s", node.Opt)
 		}
 	case *ast.PostfixExpression:
 		if node.Opt == "++" || node.Opt == "--" {
 			ident, ok := node.Left.(*ast.Identifier)
 			if !ok {
-				return fmt.Errorf("++/-- requires identifier")
+				return c.errorAt(node.Token.Pos, "++/-- requires identifier")
 			}
 			return c.compileIncrementDecrement(ident, node.Opt, true)
 		}
-		return fmt.Errorf("unknown postfix operator %s", node.Opt)
+		return c.errorAt(node.Token.Pos, "unknown postfix operator %s", node.Opt)
 	case *ast.IntegerLiteral:
 		integer := &obj.Integer{Value: node.Value}
 		c.emit(code.OpConstant, c.addConstant(integer))
@@ -456,7 +480,7 @@ func (c *Compiler) Compile(node ast.Node) error {
 	case *ast.Identifier:
 		symbol, ok := c.symbolTable.Resolve(node.Value)
 		if !ok {
-			return fmt.Errorf("identifier not found: %s", node.Value)
+			return c.errorAt(node.Token.Pos, "identifier not found: %s", node.Value)
 		}
 
 		c.loadSymbol(symbol)
@@ -508,6 +532,7 @@ func (c *Compiler) Bytecode() *Bytecode {
 	}
 	return &Bytecode{
 		Instructions: c.currentInstruction(),
+		Positions:    c.currentPositions(),
 		Constant:     c.constant,
 		Exports:      exports,
 		AllSymbols:   allSymbols,
@@ -516,7 +541,7 @@ func (c *Compiler) Bytecode() *Bytecode {
 
 func (c *Compiler) addConstant(obj obj.Object) int {
 	if len(c.constant) > 0xFFFF && c.compileErr == nil {
-		c.compileErr = fmt.Errorf("too many constants: %d (max 65536)", len(c.constant)+1)
+		c.compileErr = c.errorAt(c.curPos, "too many constants: %d (max 65536)", len(c.constant)+1)
 	}
 	c.constant = append(c.constant, obj)
 	return len(c.constant) - 1
@@ -526,12 +551,15 @@ func (c *Compiler) addInstruction(ins []byte) int {
 	cur := c.scopes[c.scopesIndex].instructions
 	posNewInstruction := len(cur)
 	c.scopes[c.scopesIndex].instructions = append(cur, ins...)
+	for range ins {
+		c.scopes[c.scopesIndex].positions = append(c.scopes[c.scopesIndex].positions, c.curPos)
+	}
 	return posNewInstruction
 }
 
 func (c *Compiler) emit(op code.Opcode, operands ...int) int {
 	if err := code.FitsOperand(op, operands...); err != nil && c.compileErr == nil {
-		c.compileErr = err
+		c.compileErr = c.errorAt(c.curPos, "%s", err)
 	}
 	ins := code.Make(op, operands...)
 	pos := c.addInstruction(ins)
@@ -565,6 +593,7 @@ func (c *Compiler) removeLastPop() {
 	new := old[:last.Position]
 
 	c.scopes[c.scopesIndex].instructions = new
+	c.scopes[c.scopesIndex].positions = c.scopes[c.scopesIndex].positions[:last.Position]
 	c.scopes[c.scopesIndex].lastInstruction = previous
 }
 
@@ -586,7 +615,7 @@ func (c *Compiler) replaceLastPopWithReturn() {
 func (c *Compiler) changeOperand(opPos int, operand int) {
 	if operand > 0xFFFF {
 		if c.compileErr == nil {
-			c.compileErr = fmt.Errorf("jump target out of range: %d (max 65535)", operand)
+			c.compileErr = c.errorAt(c.curPos, "jump target out of range: %d (max 65535)", operand)
 		}
 		operand = 0xFFFF
 	}
@@ -656,6 +685,10 @@ func (c *Compiler) currentInstruction() code.Instructions {
 	return c.scopes[c.scopesIndex].instructions
 }
 
+func (c *Compiler) currentPositions() []tk.Pos {
+	return c.scopes[c.scopesIndex].positions
+}
+
 func (c *Compiler) enterScope() {
 	scope := CompilationScope{
 		instructions:        code.Instructions{},
@@ -668,15 +701,16 @@ func (c *Compiler) enterScope() {
 	c.symbolTable = NewEnclosedSymbolTable(c.symbolTable)
 }
 
-func (c *Compiler) leaveScope() code.Instructions {
+func (c *Compiler) leaveScope() (code.Instructions, []tk.Pos) {
 	instructions := c.currentInstruction()
+	positions := c.currentPositions()
 
 	c.scopes = c.scopes[:len(c.scopes)-1]
 	c.scopesIndex--
 
 	c.symbolTable = c.symbolTable.Outer
 
-	return instructions
+	return instructions, positions
 }
 
 func (c *Compiler) enterBlockScope() {
@@ -755,14 +789,14 @@ func (c *Compiler) compileAssignStatement(node *ast.AssignStatement) error {
 	if idx, ok := node.Left.(*ast.IndexExpression); ok {
 		kind, err := assignKind(node.Token.Literal)
 		if err != nil {
-			return err
+			return c.errorAt(node.Token.Pos, "%s", err)
 		}
 		return c.compileIndexAssign(idx, node.Value, kind)
 	}
 
 	ident, ok := node.Left.(*ast.Identifier)
 	if !ok {
-		return fmt.Errorf("only identifier assignment supported, got %T", node.Left)
+		return c.errorAt(node.Token.Pos, "only identifier assignment supported, got %T", node.Left)
 	}
 
 	switch node.Token.Literal {
@@ -778,7 +812,7 @@ func (c *Compiler) compileAssignStatement(node *ast.AssignStatement) error {
 		if node.Token.Literal == "=" {
 			symbol, found := c.symbolTable.Resolve(ident.Value)
 			if !found {
-				return fmt.Errorf("identifier not found: %s", ident.Value)
+				return c.errorAt(ident.Token.Pos, "identifier not found: %s", ident.Value)
 			}
 			err := c.Compile(node.Value)
 			if err != nil {
@@ -789,7 +823,7 @@ func (c *Compiler) compileAssignStatement(node *ast.AssignStatement) error {
 		}
 		symbol, found := c.symbolTable.Resolve(ident.Value)
 		if !found {
-			return fmt.Errorf("identifier not found: %s", ident.Value)
+			return c.errorAt(ident.Token.Pos, "identifier not found: %s", ident.Value)
 		}
 		c.loadSymbol(symbol)
 		err := c.Compile(node.Value)
@@ -811,7 +845,7 @@ func (c *Compiler) compileAssignStatement(node *ast.AssignStatement) error {
 		c.emitStore(symbol)
 		return nil
 	default:
-		return fmt.Errorf("unknown assignment operator %s", node.Token.Literal)
+		return c.errorAt(node.Token.Pos, "unknown assignment operator %s", node.Token.Literal)
 	}
 }
 
@@ -929,7 +963,7 @@ func (c *Compiler) compileForExpression(node *ast.ForExpression) error {
 	}
 
 	if node.Body == nil {
-		return fmt.Errorf("for missing body")
+		return c.errorAt(node.Token.Pos, "for missing body")
 	}
 	c.enterBlockScope()
 	for _, sv := range shadowed {
@@ -978,7 +1012,7 @@ func (c *Compiler) compileLoopExpression(node *ast.LoopExpression) error {
 
 	startPos := len(c.currentInstruction())
 	if node.Body == nil {
-		return fmt.Errorf("loop missing body")
+		return c.errorAt(node.Token.Pos, "loop missing body")
 	}
 	if err := c.Compile(node.Body); err != nil {
 		return err
@@ -1003,7 +1037,7 @@ func (c *Compiler) compileLoopExpression(node *ast.LoopExpression) error {
 func (c *Compiler) compileIncrementDecrement(ident *ast.Identifier, op string, isPostfix bool) error {
 	symbol, ok := c.symbolTable.Resolve(ident.Value)
 	if !ok {
-		return fmt.Errorf("identifier not found: %s", ident.Value)
+		return c.errorAt(ident.Token.Pos, "identifier not found: %s", ident.Value)
 	}
 
 	c.loadSymbol(symbol)
@@ -1029,7 +1063,7 @@ func (c *Compiler) compileIncrementDecrement(ident *ast.Identifier, op string, i
 		c.emitStore(symbol)
 		return nil
 	default:
-		return fmt.Errorf("cannot ++/-- %s", ident.Value)
+		return c.errorAt(ident.Token.Pos, "cannot ++/-- %s", ident.Value)
 	}
 }
 
@@ -1238,7 +1272,7 @@ func CollectModuleExports(absPath string) ([]string, []string, error) {
 
 func (c *Compiler) compileImportStatement(node *ast.ImportStatement) error {
 	if !isTopLevel(c) {
-		return fmt.Errorf("import only supported at top-level in VM")
+		return c.errorAt(node.Token.Pos, "import only supported at top-level in VM")
 	}
 	rawPath := node.Path.Value
 	absPath, resolveErr := ResolveModulePath(c.BaseDir, rawPath)

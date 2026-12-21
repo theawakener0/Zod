@@ -12,15 +12,23 @@ type Lexer struct {
 	readPosition int
 	ch           byte
 	lastToken    tk.TokenType
+	line         int
+	column       int
 }
 
 func New(input string) *Lexer {
-	l := &Lexer{input: input}
+	l := &Lexer{input: input, line: 1, column: 1}
 	l.readChar()
 	return l
 }
 
+// pos returns the source position of the current character.
+func (l *Lexer) pos() tk.Pos {
+	return tk.Pos{Line: l.line, Column: l.column, Offset: l.position}
+}
+
 func (l *Lexer) readChar() {
+	prev := l.ch
 	if l.readPosition >= len(l.input) {
 		l.ch = 0
 	} else {
@@ -29,6 +37,17 @@ func (l *Lexer) readChar() {
 	l.position = l.readPosition
 
 	l.readPosition += 1
+
+	// Advance line/column past the character just consumed. Continuation
+	// bytes of a multi-byte UTF-8 sequence do not advance the column, so
+	// columns count runes, not bytes.
+	switch {
+	case prev == '\n':
+		l.line++
+		l.column = 1
+	case prev != 0 && prev&0xC0 != 0x80:
+		l.column++
+	}
 }
 
 func (l *Lexer) peekChar() byte {
@@ -92,9 +111,12 @@ func (l *Lexer) NextToken() tk.Token {
 func (l *Lexer) nextToken() tk.Token {
 	var tok tk.Token
 
+	beforeSkip := l.pos()
 	if l.skipWhitespaceAndComments() && lastTokenCanEndStatement(l.lastToken) {
-		return tk.Token{Type: tk.SEMICOLON, Literal: "\n"}
+		return tk.Token{Type: tk.SEMICOLON, Literal: "\n", Pos: beforeSkip}
 	}
+	startPos := l.pos()
+	tok.Pos = startPos
 
 	switch l.ch {
 	case '=':
@@ -246,6 +268,7 @@ func (l *Lexer) nextToken() tk.Token {
 		}
 	}
 
+	tok.Pos = startPos
 	l.readChar()
 	return tok
 }

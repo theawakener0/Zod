@@ -35,114 +35,114 @@ func TestNextToken(t *testing.T) {
 	`
 
 	tests := []tk.Token {
-		{tk.LET, "let"},
-		{tk.IDENT, "five"},
-		{tk.ASSIGN, "="},
-		{tk.INT, "5"},
-		{tk.SEMICOLON, ";"},
-		{tk.LET, "let"},
-		{tk.IDENT, "ten"},
-		{tk.ASSIGN, "="},
-		{tk.INT, "10"},
-		{tk.SEMICOLON, ";"},
-		{tk.LET, "let"},
-		{tk.IDENT, "add"},
-		{tk.ASSIGN, "="},
-		{tk.FUNCTION, "fn"},
-		{tk.LPAREN, "("},
-		{tk.IDENT, "x"},
-		{tk.COMMA, ","},
-		{tk.IDENT, "y"},
-		{tk.RPAREN, ")"},
-		{tk.LBRACE, "{"},
-		{tk.IDENT, "x"},
-		{tk.PLUS, "+"},
-		{tk.IDENT, "y"},
-		{tk.SEMICOLON, ";"},
-		{tk.RBRACE, "}"},
-		{tk.SEMICOLON, ";"},
-		{tk.IDENT, "FiveAndTen"},
-		{tk.ASSIGNCHAR, ":="},
-		{tk.INT, "10"},
-		{tk.PLUS, "+"},
-		{tk.INT, "5"},
-		{tk.ASTERISK, "*"},
-		{tk.INT, "1"},
-		{tk.SEMICOLON, ";"},
-		{tk.LOOP, "loop"},
-		{tk.LBRACE, "{"},
-		{tk.IDENT, "FiveAndTen"},
-		{tk.DECDASSIGN, "-="},
-		{tk.INT, "1"},
-		{tk.SEMICOLON, ";"},
-		{tk.RBRACE, "}"},
-		{tk.SEMICOLON, "\n"},
-		{tk.IF, "if"},
-		{tk.LPAREN, "("},
-		{tk.IDENT, "five"},
-		{tk.GTEQ, ">="},
-		{tk.IDENT, "ten"},
-		{tk.RPAREN, ")"},
-		{tk.LBRACE, "{"},
-		{tk.FOR, "for"},
-		{tk.LPAREN, "("},
-		{tk.SEMICOLON, ";"},
-		{tk.SEMICOLON, ";"},
-		{tk.RPAREN, ")"},
-		{tk.LBRACE, "{"},
-		{tk.IDENT, "FiveAndTen"},
-		{tk.INCASSIGN, "+="},
-		{tk.INT, "1"},
-		{tk.SLASH, "/"},
-		{tk.INT, "1"},
-		{tk.SEMICOLON, ";"},
-		{tk.RBRACE, "}"},
-		{tk.SEMICOLON, "\n"},
-		{tk.RBRACE, "}"},
-		{tk.ELSE, "else"},
-		{tk.LBRACE, "{"},
-		{tk.IDENT, "end"},
-		{tk.ASSIGNCHAR, ":="},
-		{tk.IDENT, "add"},
-		{tk.LPAREN, "("},
-		{tk.IDENT, "FiveAndTen"},
-		{tk.COMMA, ","},
-		{tk.IDENT, "ten"},
-		{tk.RPAREN, ")"},
-		{tk.SLASH, "/"},
-		{tk.INT, "2"},
-		{tk.SEMICOLON, ";"},
-		{tk.RBRACE, "}"},
-		{tk.SEMICOLON, "\n"},
-		{tk.LET, "let"},
-		{tk.IDENT, "result"},
-		{tk.ASSIGN, "="},
-		{tk.IDENT, "add"},
-		{tk.LPAREN, "("},
-		{tk.IDENT, "five"},
-		{tk.COMMA, ","},
-		{tk.IDENT, "ten"},
-		{tk.RPAREN, ")"},
-		{tk.SEMICOLON, ";"},
-		{tk.STRING, "foobar"},
-		{tk.SEMICOLON, "\n"},
-		{tk.STRING, "foo bar"},
-		{tk.SEMICOLON, "\n"},
-		{tk.LBRACKET, "["},
-		{tk.INT, "1"},
-		{tk.COMMA, ","},
-		{tk.INT, "2"},
-		{tk.RBRACKET, "]"},
-		{tk.SEMICOLON, ";"},
-		{tk.LBRACE, "{"},
-		{tk.STRING, "foo"},
-		{tk.COLOMN, ":"},
-		{tk.STRING, "bar"},
-		{tk.RBRACE, "}"},
-		{tk.SEMICOLON, "\n"},
-		{tk.FLOAT, "20.0"},
-		{tk.SEMICOLON, "\n"},
-		{tk.EOF, ""},
+		{tk.LET, "let", tk.Pos{}},
+		{tk.IDENT, "five", tk.Pos{}},
+		{tk.ASSIGN, "=", tk.Pos{}},
+		{tk.INT, "5", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.LET, "let", tk.Pos{}},
+		{tk.IDENT, "ten", tk.Pos{}},
+		{tk.ASSIGN, "=", tk.Pos{}},
+		{tk.INT, "10", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.LET, "let", tk.Pos{}},
+		{tk.IDENT, "add", tk.Pos{}},
+		{tk.ASSIGN, "=", tk.Pos{}},
+		{tk.FUNCTION, "fn", tk.Pos{}},
+		{tk.LPAREN, "(", tk.Pos{}},
+		{tk.IDENT, "x", tk.Pos{}},
+		{tk.COMMA, ",", tk.Pos{}},
+		{tk.IDENT, "y", tk.Pos{}},
+		{tk.RPAREN, ")", tk.Pos{}},
+		{tk.LBRACE, "{", tk.Pos{}},
+		{tk.IDENT, "x", tk.Pos{}},
+		{tk.PLUS, "+", tk.Pos{}},
+		{tk.IDENT, "y", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.RBRACE, "}", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.IDENT, "FiveAndTen", tk.Pos{}},
+		{tk.ASSIGNCHAR, ":=", tk.Pos{}},
+		{tk.INT, "10", tk.Pos{}},
+		{tk.PLUS, "+", tk.Pos{}},
+		{tk.INT, "5", tk.Pos{}},
+		{tk.ASTERISK, "*", tk.Pos{}},
+		{tk.INT, "1", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.LOOP, "loop", tk.Pos{}},
+		{tk.LBRACE, "{", tk.Pos{}},
+		{tk.IDENT, "FiveAndTen", tk.Pos{}},
+		{tk.DECDASSIGN, "-=", tk.Pos{}},
+		{tk.INT, "1", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.RBRACE, "}", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.IF, "if", tk.Pos{}},
+		{tk.LPAREN, "(", tk.Pos{}},
+		{tk.IDENT, "five", tk.Pos{}},
+		{tk.GTEQ, ">=", tk.Pos{}},
+		{tk.IDENT, "ten", tk.Pos{}},
+		{tk.RPAREN, ")", tk.Pos{}},
+		{tk.LBRACE, "{", tk.Pos{}},
+		{tk.FOR, "for", tk.Pos{}},
+		{tk.LPAREN, "(", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.RPAREN, ")", tk.Pos{}},
+		{tk.LBRACE, "{", tk.Pos{}},
+		{tk.IDENT, "FiveAndTen", tk.Pos{}},
+		{tk.INCASSIGN, "+=", tk.Pos{}},
+		{tk.INT, "1", tk.Pos{}},
+		{tk.SLASH, "/", tk.Pos{}},
+		{tk.INT, "1", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.RBRACE, "}", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.RBRACE, "}", tk.Pos{}},
+		{tk.ELSE, "else", tk.Pos{}},
+		{tk.LBRACE, "{", tk.Pos{}},
+		{tk.IDENT, "end", tk.Pos{}},
+		{tk.ASSIGNCHAR, ":=", tk.Pos{}},
+		{tk.IDENT, "add", tk.Pos{}},
+		{tk.LPAREN, "(", tk.Pos{}},
+		{tk.IDENT, "FiveAndTen", tk.Pos{}},
+		{tk.COMMA, ",", tk.Pos{}},
+		{tk.IDENT, "ten", tk.Pos{}},
+		{tk.RPAREN, ")", tk.Pos{}},
+		{tk.SLASH, "/", tk.Pos{}},
+		{tk.INT, "2", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.RBRACE, "}", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.LET, "let", tk.Pos{}},
+		{tk.IDENT, "result", tk.Pos{}},
+		{tk.ASSIGN, "=", tk.Pos{}},
+		{tk.IDENT, "add", tk.Pos{}},
+		{tk.LPAREN, "(", tk.Pos{}},
+		{tk.IDENT, "five", tk.Pos{}},
+		{tk.COMMA, ",", tk.Pos{}},
+		{tk.IDENT, "ten", tk.Pos{}},
+		{tk.RPAREN, ")", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.STRING, "foobar", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.STRING, "foo bar", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.LBRACKET, "[", tk.Pos{}},
+		{tk.INT, "1", tk.Pos{}},
+		{tk.COMMA, ",", tk.Pos{}},
+		{tk.INT, "2", tk.Pos{}},
+		{tk.RBRACKET, "]", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.LBRACE, "{", tk.Pos{}},
+		{tk.STRING, "foo", tk.Pos{}},
+		{tk.COLOMN, ":", tk.Pos{}},
+		{tk.STRING, "bar", tk.Pos{}},
+		{tk.RBRACE, "}", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.FLOAT, "20.0", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.EOF, "", tk.Pos{}},
 	}
 
 	l := New(input)
@@ -164,17 +164,17 @@ func TestFloatTokens(t *testing.T) {
 	input := "20.0; 3.14; 20.; .5; 5;"
 
 	tests := []tk.Token{
-		{tk.FLOAT, "20.0"},
-		{tk.SEMICOLON, ";"},
-		{tk.FLOAT, "3.14"},
-		{tk.SEMICOLON, ";"},
-		{tk.FLOAT, "20."},
-		{tk.SEMICOLON, ";"},
-		{tk.FLOAT, ".5"},
-		{tk.SEMICOLON, ";"},
-		{tk.INT, "5"},
-		{tk.SEMICOLON, ";"},
-		{tk.EOF, ""},
+		{tk.FLOAT, "20.0", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.FLOAT, "3.14", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.FLOAT, "20.", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.FLOAT, ".5", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.INT, "5", tk.Pos{}},
+		{tk.SEMICOLON, ";", tk.Pos{}},
+		{tk.EOF, "", tk.Pos{}},
 	}
 
 	l := New(input)
@@ -320,52 +320,52 @@ if (a > 5)
 `
 
 	tests := []tk.Token{
-		{tk.LET, "let"},
-		{tk.IDENT, "a"},
-		{tk.ASSIGN, "="},
-		{tk.INT, "5"},
-		{tk.SEMICOLON, "\n"},
-		{tk.LET, "let"},
-		{tk.IDENT, "b"},
-		{tk.ASSIGN, "="},
-		{tk.INT, "6"},
-		{tk.SEMICOLON, "\n"},
-		{tk.IDENT, "println"},
-		{tk.LPAREN, "("},
-		{tk.IDENT, "a"},
-		{tk.RPAREN, ")"},
-		{tk.SEMICOLON, "\n"},
-		{tk.IDENT, "x"},
-		{tk.ASSIGNCHAR, ":="},
-		{tk.INT, "1"},
-		{tk.PLUS, "+"},
-		{tk.INT, "2"},
-		{tk.SEMICOLON, "\n"},
-		{tk.IDENT, "y"},
-		{tk.ASSIGNCHAR, ":="},
-		{tk.LBRACKET, "["},
-		{tk.INT, "1"},
-		{tk.COMMA, ","},
-		{tk.INT, "2"},
-		{tk.RBRACKET, "]"},
-		{tk.SEMICOLON, "\n"},
-		{tk.IF, "if"},
-		{tk.LPAREN, "("},
-		{tk.IDENT, "a"},
-		{tk.GT, ">"},
-		{tk.INT, "5"},
-		{tk.RPAREN, ")"},
-		{tk.SEMICOLON, "\n"},
-		{tk.LBRACE, "{"},
-		{tk.IDENT, "z"},
-		{tk.ASSIGNCHAR, ":="},
-		{tk.STRING, "s"},
-		{tk.PLUS, "+"},
-		{tk.STRING, "t"},
-		{tk.SEMICOLON, "\n"},
-		{tk.RBRACE, "}"},
-		{tk.SEMICOLON, "\n"},
-		{tk.EOF, ""},
+		{tk.LET, "let", tk.Pos{}},
+		{tk.IDENT, "a", tk.Pos{}},
+		{tk.ASSIGN, "=", tk.Pos{}},
+		{tk.INT, "5", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.LET, "let", tk.Pos{}},
+		{tk.IDENT, "b", tk.Pos{}},
+		{tk.ASSIGN, "=", tk.Pos{}},
+		{tk.INT, "6", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.IDENT, "println", tk.Pos{}},
+		{tk.LPAREN, "(", tk.Pos{}},
+		{tk.IDENT, "a", tk.Pos{}},
+		{tk.RPAREN, ")", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.IDENT, "x", tk.Pos{}},
+		{tk.ASSIGNCHAR, ":=", tk.Pos{}},
+		{tk.INT, "1", tk.Pos{}},
+		{tk.PLUS, "+", tk.Pos{}},
+		{tk.INT, "2", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.IDENT, "y", tk.Pos{}},
+		{tk.ASSIGNCHAR, ":=", tk.Pos{}},
+		{tk.LBRACKET, "[", tk.Pos{}},
+		{tk.INT, "1", tk.Pos{}},
+		{tk.COMMA, ",", tk.Pos{}},
+		{tk.INT, "2", tk.Pos{}},
+		{tk.RBRACKET, "]", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.IF, "if", tk.Pos{}},
+		{tk.LPAREN, "(", tk.Pos{}},
+		{tk.IDENT, "a", tk.Pos{}},
+		{tk.GT, ">", tk.Pos{}},
+		{tk.INT, "5", tk.Pos{}},
+		{tk.RPAREN, ")", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.LBRACE, "{", tk.Pos{}},
+		{tk.IDENT, "z", tk.Pos{}},
+		{tk.ASSIGNCHAR, ":=", tk.Pos{}},
+		{tk.STRING, "s", tk.Pos{}},
+		{tk.PLUS, "+", tk.Pos{}},
+		{tk.STRING, "t", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.RBRACE, "}", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.EOF, "", tk.Pos{}},
 	}
 
 	l := New(input)
@@ -392,21 +392,21 @@ a :=
 `
 
 	tests := []tk.Token{
-		{tk.IDENT, "x"},
-		{tk.ASSIGNCHAR, ":="},
-		{tk.INT, "1"},
-		{tk.PLUS, "+"},
-		{tk.INT, "2"},
-		{tk.SEMICOLON, "\n"},
-		{tk.IDENT, "y"},
-		{tk.ASSIGNCHAR, ":="},
-		{tk.INT, "3"},
-		{tk.SEMICOLON, "\n"},
-		{tk.IDENT, "a"},
-		{tk.ASSIGNCHAR, ":="},
-		{tk.INT, "4"},
-		{tk.SEMICOLON, "\n"},
-		{tk.EOF, ""},
+		{tk.IDENT, "x", tk.Pos{}},
+		{tk.ASSIGNCHAR, ":=", tk.Pos{}},
+		{tk.INT, "1", tk.Pos{}},
+		{tk.PLUS, "+", tk.Pos{}},
+		{tk.INT, "2", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.IDENT, "y", tk.Pos{}},
+		{tk.ASSIGNCHAR, ":=", tk.Pos{}},
+		{tk.INT, "3", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.IDENT, "a", tk.Pos{}},
+		{tk.ASSIGNCHAR, ":=", tk.Pos{}},
+		{tk.INT, "4", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.EOF, "", tk.Pos{}},
 	}
 
 	l := New(input)
@@ -431,15 +431,15 @@ y := 2
 `
 
 	tests := []tk.Token{
-		{tk.IDENT, "x"},
-		{tk.ASSIGNCHAR, ":="},
-		{tk.INT, "1"},
-		{tk.SEMICOLON, "\n"},
-		{tk.IDENT, "y"},
-		{tk.ASSIGNCHAR, ":="},
-		{tk.INT, "2"},
-		{tk.SEMICOLON, "\n"},
-		{tk.EOF, ""},
+		{tk.IDENT, "x", tk.Pos{}},
+		{tk.ASSIGNCHAR, ":=", tk.Pos{}},
+		{tk.INT, "1", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.IDENT, "y", tk.Pos{}},
+		{tk.ASSIGNCHAR, ":=", tk.Pos{}},
+		{tk.INT, "2", tk.Pos{}},
+		{tk.SEMICOLON, "\n", tk.Pos{}},
+		{tk.EOF, "", tk.Pos{}},
 	}
 
 	l := New(input)
@@ -461,26 +461,26 @@ func TestElseIfKeywords(t *testing.T) {
 	input := "if (x) { } else if (y) { } elseif (z) { }"
 
 	tests := []tk.Token{
-		{tk.IF, "if"},
-		{tk.LPAREN, "("},
-		{tk.IDENT, "x"},
-		{tk.RPAREN, ")"},
-		{tk.LBRACE, "{"},
-		{tk.RBRACE, "}"},
-		{tk.ELSE, "else"},
-		{tk.IF, "if"},
-		{tk.LPAREN, "("},
-		{tk.IDENT, "y"},
-		{tk.RPAREN, ")"},
-		{tk.LBRACE, "{"},
-		{tk.RBRACE, "}"},
-		{tk.ELSEIF, "elseif"},
-		{tk.LPAREN, "("},
-		{tk.IDENT, "z"},
-		{tk.RPAREN, ")"},
-		{tk.LBRACE, "{"},
-		{tk.RBRACE, "}"},
-		{tk.EOF, ""},
+		{tk.IF, "if", tk.Pos{}},
+		{tk.LPAREN, "(", tk.Pos{}},
+		{tk.IDENT, "x", tk.Pos{}},
+		{tk.RPAREN, ")", tk.Pos{}},
+		{tk.LBRACE, "{", tk.Pos{}},
+		{tk.RBRACE, "}", tk.Pos{}},
+		{tk.ELSE, "else", tk.Pos{}},
+		{tk.IF, "if", tk.Pos{}},
+		{tk.LPAREN, "(", tk.Pos{}},
+		{tk.IDENT, "y", tk.Pos{}},
+		{tk.RPAREN, ")", tk.Pos{}},
+		{tk.LBRACE, "{", tk.Pos{}},
+		{tk.RBRACE, "}", tk.Pos{}},
+		{tk.ELSEIF, "elseif", tk.Pos{}},
+		{tk.LPAREN, "(", tk.Pos{}},
+		{tk.IDENT, "z", tk.Pos{}},
+		{tk.RPAREN, ")", tk.Pos{}},
+		{tk.LBRACE, "{", tk.Pos{}},
+		{tk.RBRACE, "}", tk.Pos{}},
+		{tk.EOF, "", tk.Pos{}},
 	}
 
 	l := New(input)
@@ -501,9 +501,9 @@ func TestElseIfKeywords(t *testing.T) {
 func TestImportToken(t *testing.T) {
 	input := `import "math.zd"`
 	tests := []tk.Token{
-		{tk.IMPORT, "import"},
-		{tk.STRING, "math.zd"},
-		{tk.EOF, ""},
+		{tk.IMPORT, "import", tk.Pos{}},
+		{tk.STRING, "math.zd", tk.Pos{}},
+		{tk.EOF, "", tk.Pos{}},
 	}
 
 	l := New(input)
@@ -519,6 +519,68 @@ func TestImportToken(t *testing.T) {
 		}
 	}
 
+}
+
+func TestTokenPositions(t *testing.T) {
+	//            1111111111222222
+	//  0123456789012345678901234  (byte offsets)
+	input := "let x = 5;\nlet yy = 10;"
+
+	type want struct {
+		lit  string
+		line int
+		col  int
+		off  int
+	}
+	wants := []want{
+		{"let", 1, 1, 0},
+		{"x", 1, 5, 4},
+		{"=", 1, 7, 6},
+		{"5", 1, 9, 8},
+		{";", 1, 10, 9},
+		{"let", 2, 1, 11},
+		{"yy", 2, 5, 15},
+		{"=", 2, 8, 18},
+		{"10", 2, 10, 20},
+	}
+
+	l := New(input)
+	seen := 0
+	for {
+		tok := l.NextToken()
+		if tok.Type == tk.EOF {
+			break
+		}
+		if seen < len(wants) {
+			w := wants[seen]
+			if tok.Literal != w.lit {
+				t.Fatalf("token[%d]: expected literal %q, got %q", seen, w.lit, tok.Literal)
+			}
+			if tok.Pos.Line != w.line || tok.Pos.Column != w.col || tok.Pos.Offset != w.off {
+				t.Fatalf("token[%d] %q: expected pos %d:%d@%d, got %s@%d",
+					seen, w.lit, w.line, w.col, w.off, tok.Pos, tok.Pos.Offset)
+			}
+		}
+		seen++
+	}
+	_ = seen
+}
+
+func TestTokenPositionAfterMultibyteRune(t *testing.T) {
+	// Column counts runes, not bytes: "é" is one column though two bytes.
+	// Input bytes: " é(2 bytes) " space 5  ->  5 is at column 5, offset 5.
+	l := New(`"é" 5`)
+	tok := l.NextToken()
+	if tok.Type != tk.STRING || tok.Pos.Line != 1 || tok.Pos.Column != 1 || tok.Pos.Offset != 0 {
+		t.Fatalf("expected STRING at 1:1@0, got %s %s@%d", tok.Type, tok.Pos, tok.Pos.Offset)
+	}
+	tok = l.NextToken()
+	if tok.Type != tk.INT || tok.Literal != "5" {
+		t.Fatalf("expected INT 5, got %s %q", tok.Type, tok.Literal)
+	}
+	if tok.Pos.Line != 1 || tok.Pos.Column != 5 || tok.Pos.Offset != 5 {
+		t.Fatalf("expected INT at 1:5@5, got %s@%d", tok.Pos, tok.Pos.Offset)
+	}
 }
 
 

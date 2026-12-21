@@ -1,10 +1,37 @@
 package token
 
+import "fmt"
+
 type TokenType string
+
+// Pos is a source position. Line and Column are 1-based; Offset is a
+// 0-based byte offset. The zero value means "no position known".
+type Pos struct {
+	File   string
+	Line   int
+	Column int
+	Offset int
+}
+
+// String renders the position as "file:line:col", "line:col", or "" when
+// no position is known.
+func (p Pos) String() string {
+	switch {
+	case !p.Valid():
+		return ""
+	case p.File != "":
+		return fmt.Sprintf("%s:%d:%d", p.File, p.Line, p.Column)
+	default:
+		return fmt.Sprintf("%d:%d", p.Line, p.Column)
+	}
+}
+
+func (p Pos) Valid() bool { return p.Line > 0 }
 
 type Token struct {
 	Type    TokenType
 	Literal string
+	Pos     Pos
 }
 
 const (
