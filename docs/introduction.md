@@ -178,7 +178,7 @@ fmt.println(type(error("boom")))           // ERROR
 fmt.println(is_error(error("boom")))       // true
 ```
 
-Capture errors with `try()` instead of binding them directly — a bare `let e = error("x")` halts evaluation by design:
+`error("x")` values are inert and can be bound directly. Runtime failures abort unless caught with `try()`, which returns `[false, "message"]`:
 
 ```zod
 let r = try(error("x"))

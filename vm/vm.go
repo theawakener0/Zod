@@ -342,7 +342,7 @@ func (vm *VM) Run() error {
 			// evaluation order wins.
 			var firstErr obj.Object
 			for i := vm.sp - numElements; i < vm.sp; i++ {
-				if errObj, ok := vm.stack[i].(*obj.Error); ok && errObj != nil {
+				if errObj, ok := vm.stack[i].(*obj.Error); ok && errObj != nil && !errObj.Inert {
 					firstErr = errObj
 					break
 				}
@@ -537,7 +537,7 @@ func (vm *VM) Run() error {
 				return vm.currentError("not an import spec: %+v", constants[constIndex])
 			}
 			res := vm.executeImport(spec)
-			if errObj, ok := res.(*obj.Error); ok {
+			if errObj, ok := res.(*obj.Error); ok && !errObj.Inert {
 				if err := vm.push(errObj); err != nil {
 					return err
 				}
@@ -609,7 +609,7 @@ func formatWithTrace(msg string, pos tk.Pos, trace []tk.Pos) string {
 
 // formatError renders an obj.Error with its stamped position and trace.
 func formatError(errObj *obj.Error) string {
-	return formatWithTrace(errObj.Message, errObj.Pos, errObj.Trace)
+	return errObj.Format()
 }
 
 // currentError formats a Go error at the current instruction position.
@@ -739,10 +739,10 @@ func executeBinaryOperation(op code.Opcode, left, right obj.Object) obj.Object {
 	if right == nil {
 		right = Null
 	}
-	if errObj, ok := left.(*obj.Error); ok {
+	if errObj, ok := left.(*obj.Error); ok && !errObj.Inert {
 		return errObj
 	}
-	if errObj, ok := right.(*obj.Error); ok {
+	if errObj, ok := right.(*obj.Error); ok && !errObj.Inert {
 		return errObj
 	}
 	if left.Type() == obj.MATRIX_OBJ || right.Type() == obj.MATRIX_OBJ {
@@ -1045,10 +1045,10 @@ func (vm *VM) executeBinaryComparison(op code.Opcode, left, right obj.Object) er
 	if right == nil {
 		right = Null
 	}
-	if errObj, ok := left.(*obj.Error); ok {
+	if errObj, ok := left.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
-	if errObj, ok := right.(*obj.Error); ok {
+	if errObj, ok := right.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
 	if left.Type() == obj.INTEGER_OBJ && right.Type() == obj.INTEGER_OBJ {
@@ -1133,10 +1133,10 @@ func (vm *VM) executeComparison(op code.Opcode) error {
 	if right == nil {
 		right = Null
 	}
-	if errObj, ok := left.(*obj.Error); ok {
+	if errObj, ok := left.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
-	if errObj, ok := right.(*obj.Error); ok {
+	if errObj, ok := right.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
 
@@ -1180,7 +1180,7 @@ func (vm *VM) executeBangOperator() error {
 	if operand == nil {
 		operand = Null
 	}
-	if errObj, ok := operand.(*obj.Error); ok {
+	if errObj, ok := operand.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
 
@@ -1210,7 +1210,7 @@ func (vm *VM) executeMinusOperator() error {
 	if operand == nil {
 		operand = Null
 	}
-	if errObj, ok := operand.(*obj.Error); ok {
+	if errObj, ok := operand.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
 
@@ -1250,10 +1250,10 @@ func (vm *VM) buildHash(startIndex, endIndex int) (obj.Object, obj.Object) {
 		if value == nil {
 			value = Null
 		}
-		if errObj, ok := key.(*obj.Error); ok {
+		if errObj, ok := key.(*obj.Error); ok && !errObj.Inert {
 			return nil, errObj
 		}
-		if errObj, ok := value.(*obj.Error); ok {
+		if errObj, ok := value.(*obj.Error); ok && !errObj.Inert {
 			return nil, errObj
 		}
 
@@ -1281,10 +1281,10 @@ func (vm *VM) executeArrayIndex(array, index obj.Object) error {
 	if index == nil {
 		index = Null
 	}
-	if errObj, ok := array.(*obj.Error); ok {
+	if errObj, ok := array.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
-	if errObj, ok := index.(*obj.Error); ok {
+	if errObj, ok := index.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
 	arrayObj := array.(*obj.Array)
@@ -1302,10 +1302,10 @@ func (vm *VM) executeArrayIndex(array, index obj.Object) error {
 }
 
 func (vm *VM) executeMatrixIndex(matrix, index obj.Object) error {
-	if errObj, ok := matrix.(*obj.Error); ok {
+	if errObj, ok := matrix.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
-	if errObj, ok := index.(*obj.Error); ok {
+	if errObj, ok := index.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
 	matrixObj := matrix.(*obj.Matrix)
@@ -1323,10 +1323,10 @@ func (vm *VM) executeMatrixIndex(matrix, index obj.Object) error {
 }
 
 func (vm *VM) executeHashIndex(hash, index obj.Object) error {
-	if errObj, ok := hash.(*obj.Error); ok {
+	if errObj, ok := hash.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
-	if errObj, ok := index.(*obj.Error); ok {
+	if errObj, ok := index.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
 	hashObj := hash.(*obj.Hash)
@@ -1352,10 +1352,10 @@ func (vm *VM) executeIndexExpression(left, index obj.Object) error {
 	if index == nil {
 		index = Null
 	}
-	if errObj, ok := left.(*obj.Error); ok {
+	if errObj, ok := left.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
-	if errObj, ok := index.(*obj.Error); ok {
+	if errObj, ok := index.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
 	switch {
@@ -1384,13 +1384,13 @@ func (vm *VM) executeMatrixCell(matObj, rowIdxObj, colIdxObj obj.Object) error {
 	if colIdxObj == nil {
 		colIdxObj = Null
 	}
-	if errObj, ok := matObj.(*obj.Error); ok {
+	if errObj, ok := matObj.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
-	if errObj, ok := rowIdxObj.(*obj.Error); ok {
+	if errObj, ok := rowIdxObj.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
-	if errObj, ok := colIdxObj.(*obj.Error); ok {
+	if errObj, ok := colIdxObj.(*obj.Error); ok && !errObj.Inert {
 		return vm.push(errObj)
 	}
 	if mat, ok := matObj.(*obj.Matrix); ok {
@@ -1431,15 +1431,15 @@ func (vm *VM) executeSingleIndexAssign(kind int) error {
 	if val == nil {
 		val = Null
 	}
-	if errObj, ok := left.(*obj.Error); ok {
+	if errObj, ok := left.(*obj.Error); ok && !errObj.Inert {
 		vm.placeStack(errObj)
 		return nil
 	}
-	if errObj, ok := index.(*obj.Error); ok {
+	if errObj, ok := index.(*obj.Error); ok && !errObj.Inert {
 		vm.placeStack(errObj)
 		return nil
 	}
-	if errObj, ok := val.(*obj.Error); ok {
+	if errObj, ok := val.(*obj.Error); ok && !errObj.Inert {
 		vm.placeStack(errObj)
 		return nil
 	}
@@ -1481,7 +1481,7 @@ func (vm *VM) singleIndexAssign(left, index, val obj.Object, kind int) obj.Objec
 			return &obj.Error{Message: fmt.Sprintf("key not found: %s", index.Inspect())}
 		}
 		res := executeBinaryOperation(kindToOpcode(kind), pair.Value, val)
-		if _, ok := res.(*obj.Error); ok {
+		if errObj, ok := res.(*obj.Error); ok && !errObj.Inert {
 			_ = opStr
 			return res
 		}
@@ -1534,7 +1534,7 @@ func (vm *VM) singleIndexAssign(left, index, val obj.Object, kind int) obj.Objec
 		return Null
 	}
 	res := executeBinaryOperation(kindToOpcode(kind), array.Elements[i.Value], val)
-	if _, ok := res.(*obj.Error); ok {
+	if errObj, ok := res.(*obj.Error); ok && !errObj.Inert {
 		return res
 	}
 	array.Elements[i.Value] = res
@@ -1562,7 +1562,7 @@ func (vm *VM) executeDeepIndexAssign(kind, depth int) error {
 		}
 	}
 	for _, o := range append([]obj.Object{root, val}, keys...) {
-		if errObj, ok := o.(*obj.Error); ok && errObj != nil {
+		if errObj, ok := o.(*obj.Error); ok && errObj != nil && !errObj.Inert {
 			vm.placeStack(errObj)
 			return nil
 		}
@@ -1582,7 +1582,7 @@ func (vm *VM) executeDeepIndexAssign(kind, depth int) error {
 			return err
 		}
 		cur = vm.pop()
-		if errObj, ok := cur.(*obj.Error); ok && errObj != nil {
+		if errObj, ok := cur.(*obj.Error); ok && errObj != nil && !errObj.Inert {
 			vm.placeStack(errObj)
 			return nil
 		}
@@ -1636,7 +1636,7 @@ func (vm *VM) matrixCellAssign(mat *obj.Matrix, rowIdxObj, colIdxObj, val obj.Ob
 	}
 	curr := mat.Data[rowIdx.Value][colIdx.Value]
 	res := executeBinaryOperation(kindToOpcode(kind), curr, val)
-	if _, ok := res.(*obj.Error); ok {
+	if errObj, ok := res.(*obj.Error); ok && !errObj.Inert {
 		return res
 	}
 	if !isNumeric(res) {
@@ -1681,6 +1681,8 @@ func (vm *VM) executeTry() error {
 	if val == nil {
 		val = Null
 	}
+	// try() captures any error value, inert or fatal: wrapping an
+	// inert error in try() explicitly asks for the [false, msg] form.
 	if errObj, ok := val.(*obj.Error); ok {
 		arr := &obj.Array{Elements: []obj.Object{False, &obj.String{Value: errObj.Message}}}
 		return vm.push(arr)
@@ -1797,6 +1799,12 @@ func (vm *VM) boundaryError(v obj.Object) error {
 	if !ok || errObj == nil {
 		return nil
 	}
+	if errObj.Inert {
+		// User-created error values are ordinary values: binding,
+		// storing, printing, or returning them never aborts execution
+		// and is never intercepted by try() guards.
+		return nil
+	}
 	if len(vm.tryGuards) == 0 {
 		return fmt.Errorf("%s", formatError(errObj))
 	}
@@ -1837,7 +1845,7 @@ func (vm *VM) executeCall(numArgs int) error {
 	if callee == nil {
 		callee = Null
 	}
-	if errObj, ok := callee.(*obj.Error); ok {
+	if errObj, ok := callee.(*obj.Error); ok && !errObj.Inert {
 		vm.sp -= numArgs + 1
 		if vm.sp < 0 {
 			vm.sp = 0
@@ -1849,7 +1857,7 @@ func (vm *VM) executeCall(numArgs int) error {
 	// in order wins.
 	if numArgs >= 1 && !vmBuiltinAcceptsError(callee) {
 		for i := vm.sp - numArgs; i < vm.sp; i++ {
-			if errObj, ok := vm.stack[i].(*obj.Error); ok && errObj != nil {
+			if errObj, ok := vm.stack[i].(*obj.Error); ok && errObj != nil && !errObj.Inert {
 				vm.sp -= numArgs + 1
 				if vm.sp < 0 {
 					vm.sp = 0
@@ -1900,7 +1908,7 @@ func isTruthy(o obj.Object) bool {
 	if o == nil {
 		return false
 	}
-	if errObj, ok := o.(*obj.Error); ok && errObj != nil {
+	if errObj, ok := o.(*obj.Error); ok && errObj != nil && !errObj.Inert {
 		return true
 	}
 	switch o := o.(type) {
@@ -2031,7 +2039,7 @@ func (vm *VM) executeGetProp(modObj obj.Object, prop string) obj.Object {
 	if modObj == nil {
 		modObj = Null
 	}
-	if errObj, ok := modObj.(*obj.Error); ok {
+	if errObj, ok := modObj.(*obj.Error); ok && !errObj.Inert {
 		return errObj
 	}
 	if mod, ok := modObj.(*obj.Module); ok {

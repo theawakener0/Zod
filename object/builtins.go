@@ -633,7 +633,7 @@ var Builtins = []struct {
 			if !ok {
 				return newError("argument to `error` must be STRING. got=%s", args[0].Type())
 			}
-			return &Error{Message: s.Value}
+			return &Error{Message: s.Value, Inert: true}
 		},
 	}},
 	{"is_error", &Builtin{
@@ -656,7 +656,11 @@ var Builtins = []struct {
 				return &Error{Message: s.Value}
 			}
 			if e, ok := args[0].(*Error); ok {
-				return e
+				// __panic always produces a fatal error, even when
+				// handed an inert user-created error value.
+				cp := *e
+				cp.Inert = false
+				return &cp
 			}
 			return newError("argument to `__panic` must be STRING. got=%s", args[0].Type())
 		},

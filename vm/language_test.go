@@ -467,6 +467,36 @@ func TestRuntimeErrorPositionsAndTraceVM(t *testing.T) {
 	runVMErrorTests(t, tests)
 }
 
+// Option A: error("...") produces an inert ordinary value. It can be
+// bound, stored in arrays/hashes, passed to functions, and printed.
+// Runtime failures (non-inert) still abort at boundaries unless caught
+// by try().
+func TestInertErrorValuesVM(t *testing.T) {
+	tests := []vmTestCase{
+		{`let e = error("boom"); string(e)`, "Error: boom"},
+		{`let e = error("boom"); type(e)`, "ERROR"},
+		{`let e = error("boom"); is_error(e)`, true},
+		{`let a = [error("x"), 1]; a[1]`, 1},
+		{`let a = [error("x"), 1]; is_error(a[0])`, true},
+		{`let h = {"e": error("x")}; is_error(h["e"])`, true},
+		{`let f = fn(v) { if (is_error(v)) { return "handled"; } else { return "fine"; } }; f(error("z"))`, "handled"},
+		{`let f = fn() { error("from fn") }; is_error(f())`, true},
+		{`let e = error("x"); !e`, false},
+	}
+
+	runVMTests(t, tests)
+}
+
+func TestRuntimeErrorsStillAbortVM(t *testing.T) {
+	tests := []vmTestCase{
+		{`let x = int("abc"); x`, "1:12: could not parse \"abc\" as integer"},
+		{`let e = error("x"); e + 1`, "1:23: unknown infix operator: ERROR + INTEGER"},
+		{`let e = error("x"); len(e)`, "1:24: argument to `len` not supported. got=ERROR"},
+	}
+
+	runVMErrorTests(t, tests)
+}
+
 func TestNilReturningStatementsVM(t *testing.T) {
 	tests := []vmTestCase{
 		{`let f = fn() { let x = 1; }; f();`, Null},

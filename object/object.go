@@ -148,6 +148,37 @@ type Error struct {
 	// are unaffected; formatting happens at the uncaught boundary.
 	Pos   tk.Pos
 	Trace []tk.Pos
+	// Inert marks user-created error values (from the error() builtin).
+	// Inert errors are ordinary values: they can be bound, stored, and
+	// printed without aborting execution. Non-inert errors represent
+	// runtime/builtin failures and abort at statement boundaries unless
+	// caught by try().
+	Inert bool
+}
+
+// Format renders the error with its origin position and call trace,
+// e.g. "1:18: division by zero\n  called from 2:17". With no position
+// it returns the raw message.
+func (e *Error) Format() string {
+	pos := e.Pos
+	if !pos.Valid() && len(e.Trace) > 0 {
+		pos = e.Trace[0]
+	}
+	if !pos.Valid() {
+		return e.Message
+	}
+	var sb strings.Builder
+	sb.WriteString(pos.String())
+	sb.WriteString(": ")
+	sb.WriteString(e.Message)
+	for i, p := range e.Trace {
+		if i == 0 && p == pos {
+			continue
+		}
+		sb.WriteString("\n  called from ")
+		sb.WriteString(p.String())
+	}
+	return sb.String()
 }
 
 func (e *Error) Type() ObjectType {

@@ -837,14 +837,14 @@ func TestTryCatchesBoundaryErrorsVM(t *testing.T) {
 		wantMsg string
 	}{
 		{
-			name:    "error stored in callee",
-			input:   `let f = fn() { x := error("boom"); return 1; }; try(f())`,
-			wantMsg: "boom",
+			name:    "runtime error stored in callee",
+			input:   `let f = fn() { x := int("boom"); return 1; }; try(f())`,
+			wantMsg: "could not parse",
 		},
 		{
-			name:    "error condition in if",
-			input:   `let bad = fn() { if (error("cond")) { return 1; } else { return 2; } }; try(bad())`,
-			wantMsg: "cond",
+			name:    "runtime error condition in if",
+			input:   `let bad = fn() { if (1 / 0) { return 1; } else { return 2; } }; try(bad())`,
+			wantMsg: "division by zero",
 		},
 		{
 			name:    "call depth overflow",

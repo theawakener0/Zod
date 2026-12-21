@@ -193,7 +193,7 @@ fmt.println("Hello, World!")
 
 - The `__*` names (about 50 intrinsics such as `__print`, `__str_split`, `__read_file`) are private implementation details backing `std/*`. Do not call them directly.
 - New types: `Bytes` (`type(x)` returns `"BYTES"`) and `Error` values (`type(error("x"))` returns `"ERROR"`). New globals are `error(msg)` (creates an error value) and `is_error(x)` (tests for one); `string()` also formats `Array`, `Hash`, `Matrix`, `Bytes`, `null`, and `Error` (`string(error("x"))` returns `"Error: x"`).
-- Capture errors with `try()`: `let r = try(error("x"))` returns `[false, "x"]`. A bare `let e = error("x")` halts evaluation by design, so always wrap error-producing expressions in `try()` (or nest them, e.g. `string(error("x"))`, which the VM supports).
+- Errors from `error(msg)` are inert values: `let e = error("x")` binds fine and can be stored, returned, and printed (`string(e)` → `"Error: x"`, `is_error(e)` → `true`). Runtime failures (e.g. `1/0`, `int("abc")`) abort execution unless caught: wrap them in `try(...)`, which returns `[false, "message"]` — `try(error("x"))` also returns `[false, "x"]`.
 - An imported name shadows a same-named core built-in (e.g. `array.push` vs `push`) on the VM. Several modules export the same name (`join` in `str`/`array`/`path`, `contains` in `str`/`array`/`hash`), so always import with an alias and call through it.
 - `std/` lookup order and runnable examples are documented in [docs](docs/introduction.md).
 

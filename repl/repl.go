@@ -87,8 +87,8 @@ func runVM(source string, out io.Writer, constants []obj.Object, globals []obj.O
 	}
 
 	LastPopped := machine.LastPoppedStackElem()
-	if errObj, ok := LastPopped.(*obj.Error); ok {
-		return bytecode.Constant, fmt.Errorf("%s", errObj.Message)
+	if errObj, ok := LastPopped.(*obj.Error); ok && !errObj.Inert {
+		return bytecode.Constant, fmt.Errorf("%s", errObj.Format())
 	}
 	if LastPopped != nil && LastPopped.Type() != obj.NULL_OBJ {
 		io.WriteString(out, LastPopped.Inspect())

@@ -37,15 +37,37 @@ func TestExecuteParseFailure(t *testing.T) {
 
 func TestExecuteRuntimeError(t *testing.T) {
 	var out bytes.Buffer
-	err := Execute(`error("boom")`, &out, ".")
+	err := Execute(`1 / 0`, &out, ".")
 	if err == nil {
-		t.Fatalf("Execute(error boom) err = nil, want non-nil")
+		t.Fatalf("Execute(1/0) err = nil, want non-nil")
 	}
-	if !strings.Contains(err.Error(), "boom") {
-		t.Fatalf("Execute(error boom) err = %q, want to contain %q", err.Error(), "boom")
+	if !strings.Contains(err.Error(), "division by zero") {
+		t.Fatalf("Execute(1/0) err = %q, want to contain %q", err.Error(), "division by zero")
 	}
 	if out.Len() != 0 {
-		t.Fatalf("Execute(error boom) out = %q, want empty", out.String())
+		t.Fatalf("Execute(1/0) out = %q, want empty", out.String())
+	}
+}
+
+func TestExecuteInertErrorValue(t *testing.T) {
+	// error("...") creates an inert value: it can be bound and printed
+	// without failing execution.
+	var out bytes.Buffer
+	err := Execute(`let e = error("boom"); e`, &out, ".")
+	if err != nil {
+		t.Fatalf("Execute(bind error) err = %v, want nil", err)
+	}
+	if !strings.Contains(out.String(), "Error: boom") {
+		t.Fatalf("Execute(bind error) out = %q, want to contain %q", out.String(), "Error: boom")
+	}
+
+	out.Reset()
+	err = Execute(`error("boom")`, &out, ".")
+	if err != nil {
+		t.Fatalf("Execute(bare error) err = %v, want nil", err)
+	}
+	if !strings.Contains(out.String(), "Error: boom") {
+		t.Fatalf("Execute(bare error) out = %q, want to contain %q", out.String(), "Error: boom")
 	}
 }
 
@@ -93,12 +115,12 @@ func TestRunVMStateSurvivesErrors(t *testing.T) {
 	}
 
 	out.Reset()
-	afterRuntimeErr, err := runVM(`error("boom")`, &out, afterParseErr, globals, symbolTable, ".")
+	afterRuntimeErr, err := runVM(`1 / 0`, &out, afterParseErr, globals, symbolTable, ".")
 	if err == nil {
 		t.Fatalf("runVM(runtime error) err = nil, want non-nil")
 	}
-	if !strings.Contains(err.Error(), "boom") {
-		t.Fatalf("runVM(runtime error) err = %q, want to contain %q", err.Error(), "boom")
+	if !strings.Contains(err.Error(), "division by zero") {
+		t.Fatalf("runVM(runtime error) err = %q, want to contain %q", err.Error(), "division by zero")
 	}
 	if out.Len() != 0 {
 		t.Fatalf("runVM(runtime error) out = %q, want empty", out.String())
