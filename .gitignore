@@ -22,3 +22,6 @@ go.work.sum
 .env
 .tetris_highscore
 
+# ports directories
+zodlang-rs/
+
