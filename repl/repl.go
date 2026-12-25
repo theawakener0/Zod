@@ -11,6 +11,7 @@ import (
 	lx "github.com/theawakener0/Zod/lexer"
 	obj "github.com/theawakener0/Zod/object"
 	ps "github.com/theawakener0/Zod/parser"
+	zstdlib "github.com/theawakener0/Zod/stdlib"
 	"github.com/theawakener0/Zod/vm"
 )
 
@@ -46,6 +47,19 @@ func Start(in io.Reader, out io.Writer) {
 			return
 		}
 
+		if line == "/help" || strings.HasPrefix(line, "/help ") {
+			topic := strings.TrimSpace(strings.TrimPrefix(line, "/help"))
+			if text, ok := obj.HelpText(topic); ok {
+				fmt.Fprint(out, text)
+			} else {
+				fmt.Fprintf(out, "Oh shit here we go again! no documentation for %q\n", topic)
+				if suggestion := obj.HelpSuggestion(topic); suggestion != "" {
+					fmt.Fprintf(out, "did you mean %q? try: /help %s\n", suggestion, suggestion)
+				}
+			}
+			continue
+		}
+
 		var err error
 		constants, err = runVM(line, out, constants, globals, symbolTable, cwd)
 		if err != nil {
@@ -63,22 +77,10 @@ func runVM(source string, out io.Writer, constants []obj.Object, globals []obj.O
 		}
 	}()
 
-	l := lx.New(source)
-	p := ps.New(l)
-
-	program := p.ParseProgram()
-	if len(p.Errors()) != 0 {
-		return constants, fmt.Errorf("%s", formatParseErrors(p.Errors()))
-	}
-
-	comp := compiler.NewWithState(symbolTable, constants)
-	comp.BaseDir = baseDir
-	err0 := comp.Compile(program)
+	bytecode, err0 := compileOnly(source, symbolTable, constants, baseDir)
 	if err0 != nil {
-		return constants, fmt.Errorf("compilation failed:\n %s", err0)
+		return constants, err0
 	}
-
-	bytecode := comp.Bytecode()
 
 	machine := vm.NewWithGlobalsStore(bytecode, globals)
 	err1 := machine.Run()
@@ -96,6 +98,55 @@ func runVM(source string, out io.Writer, constants []obj.Object, globals []obj.O
 	}
 
 	return bytecode.Constant, nil
+}
+
+// compileOnly lexes, parses, and compiles source without executing it.
+// Parse and compile errors are formatted exactly as runVM reports them.
+func compileOnly(source string, symbolTable *compiler.SymbolTable, constants []obj.Object, baseDir string) (*compiler.Bytecode, error) {
+	l := lx.New(source)
+	p := ps.New(l)
+
+	program := p.ParseProgram()
+	if len(p.Errors()) != 0 {
+		return nil, fmt.Errorf("%s", formatParseErrors(p.Errors()))
+	}
+
+	comp := compiler.NewWithState(symbolTable, constants)
+	comp.BaseDir = baseDir
+	if err := comp.Compile(program); err != nil {
+		return nil, fmt.Errorf("compilation failed:\n %s", err)
+	}
+	return comp.Bytecode(), nil
+}
+
+// Check parses and compiles source (including import resolution) without
+// executing it. It returns nil when the program compiles cleanly.
+func Check(source string, baseDir string) error {
+	constants := make([]obj.Object, 0, 256)
+	symbolTable := compiler.NewSymbolTable()
+	for i, v := range obj.Builtins {
+		symbolTable.DefineBuiltin(i, v.Name)
+	}
+	bytecode, err := compileOnly(source, symbolTable, constants, baseDir)
+	if err != nil {
+		return err
+	}
+	// Compilation deliberately tolerates unresolvable imports (the VM
+	// reports them at load time); check is where they should surface
+	// early, with the import statement's position.
+	for _, c := range bytecode.Constant {
+		spec, ok := c.(*obj.ImportSpec)
+		if !ok || zstdlib.IsVirtual(spec.Path) {
+			continue
+		}
+		if _, err := compiler.ResolveModulePath(baseDir, spec.Path); err != nil {
+			if spec.Pos.Valid() {
+				return fmt.Errorf("%s: module not found: %s", spec.Pos, spec.Path)
+			}
+			return fmt.Errorf("module not found: %s", spec.Path)
+		}
+	}
+	return nil
 }
 
 func Execute(source string, out io.Writer, baseDir string) error {

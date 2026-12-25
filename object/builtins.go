@@ -1077,7 +1077,7 @@ var Builtins = []struct {
 			if len(args) != 0 {
 				return newError("wrong number of arguments. got=%d, want=0", len(args))
 			}
-			cli := os.Args[1:]
+			cli := ScriptArgs
 			elems := make([]Object, len(cli))
 			for i, a := range cli {
 				elems[i] = &String{Value: a}
@@ -2358,6 +2358,12 @@ var Builtins = []struct {
 		},
 	}},
 }
+
+// ScriptArgs holds the arguments passed to the running script after the
+// script file name (optionally after a "--" separator). It excludes the
+// program name and the script name, and is empty in the REPL. Set by
+// main before executing a file; read by the __args builtin.
+var ScriptArgs []string
 
 var stdinReader *bufio.Reader
 

@@ -223,7 +223,11 @@ func (c *Compiler) Compile(node ast.Node) error {
 			}
 		}
 
-		compiledFn := &obj.CompiledFunction{Instructions: instructions, Positions: positions, NumLocals: numLocals, NumParams: len(node.Parameters)}
+		paramNames := make([]string, len(node.Parameters))
+		for i, p := range node.Parameters {
+			paramNames[i] = p.Value
+		}
+		compiledFn := &obj.CompiledFunction{Instructions: instructions, Positions: positions, NumLocals: numLocals, NumParams: len(node.Parameters), ParamNames: paramNames}
 		fnIndex := c.addConstant(compiledFn)
 		c.emit(code.OpClosure, fnIndex, len(freeSymbols))
 	case *ast.ReturnStatement:
@@ -1298,7 +1302,7 @@ func (c *Compiler) compileImportStatement(node *ast.ImportStatement) error {
 			specNames = append(specNames, n)
 			targets = append(targets, sym.Index)
 		}
-		spec := &obj.ImportSpec{Path: specPath, Kind: obj.ImportStar, Names: specNames, Targets: targets, AliasIndex: -1}
+		spec := &obj.ImportSpec{Path: specPath, Kind: obj.ImportStar, Names: specNames, Targets: targets, AliasIndex: -1, Pos: node.Token.Pos}
 		idx := c.addConstant(spec)
 		c.emit(code.OpImport, idx)
 		c.emit(code.OpPop)
@@ -1316,7 +1320,7 @@ func (c *Compiler) compileImportStatement(node *ast.ImportStatement) error {
 			names = append(names, id.Value)
 			targets = append(targets, sym.Index)
 		}
-		spec := &obj.ImportSpec{Path: specPath, Kind: obj.ImportNamed, Names: names, Targets: targets, AliasIndex: -1}
+		spec := &obj.ImportSpec{Path: specPath, Kind: obj.ImportNamed, Names: names, Targets: targets, AliasIndex: -1, Pos: node.Token.Pos}
 		idx := c.addConstant(spec)
 		c.emit(code.OpImport, idx)
 		c.emit(code.OpPop)
@@ -1337,7 +1341,7 @@ func (c *Compiler) compileImportStatement(node *ast.ImportStatement) error {
 		c.allSymbols = map[string]int{}
 	}
 	c.allSymbols[alias] = sym.Index
-	spec := &obj.ImportSpec{Path: specPath, Kind: obj.ImportModule, Names: []string{}, Targets: []int{}, AliasIndex: sym.Index, Alias: alias}
+	spec := &obj.ImportSpec{Path: specPath, Kind: obj.ImportModule, Names: []string{}, Targets: []int{}, AliasIndex: sym.Index, Alias: alias, Pos: node.Token.Pos}
 	idx := c.addConstant(spec)
 	c.emit(code.OpImport, idx)
 	c.emit(code.OpPop)

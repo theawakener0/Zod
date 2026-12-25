@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"sort"
 	"strings"
 )
 
@@ -57,6 +58,23 @@ func Resolve(rel string) (string, bool) {
 // IsVirtual reports whether p is an embedded-stdlib virtual path.
 func IsVirtual(p string) bool {
 	return strings.HasPrefix(p, VirtualPrefix)
+}
+
+// ModuleNames returns the sorted names (without the ".zd" suffix) of all
+// embedded stdlib modules, e.g. "fmt", "str".
+func ModuleNames() []string {
+	entries, err := files.ReadDir(".")
+	if err != nil {
+		return nil
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".zd") {
+			names = append(names, strings.TrimSuffix(e.Name(), ".zd"))
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // ReadFile reads a module's source. Virtual paths are served from the

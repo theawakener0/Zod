@@ -2,7 +2,6 @@ package object
 
 import (
 	"bytes"
-	"fmt"
 	"math"
 	"os"
 	"sort"
@@ -405,13 +404,30 @@ type CompiledFunction struct {
 	// repeat the instruction's position). May be nil for synthesized
 	// functions (e.g. in tests), meaning "no positions available".
 	Positions []tk.Pos
+	// ParamNames holds the declared parameter names for display purposes
+	// (Inspect / REPL echo). May be nil for synthesized functions.
+	ParamNames []string
 }
 
 func (cf *CompiledFunction) Type() ObjectType {
 	return COMPILED_FUNCTION_OBJ
 }
+
+// formatFnInspect renders a function signature for display, e.g.
+// "fn(a, b) { ... }", falling back to underscores when only the
+// parameter count is known.
+func formatFnInspect(paramNames []string, numParams int) string {
+	if len(paramNames) == 0 && numParams > 0 {
+		paramNames = make([]string, numParams)
+		for i := range paramNames {
+			paramNames[i] = "_"
+		}
+	}
+	return "fn(" + strings.Join(paramNames, ", ") + ") { ... }"
+}
+
 func (cf *CompiledFunction) Inspect() string {
-	return fmt.Sprintf("CompiledFunction[%p]", cf)
+	return formatFnInspect(cf.ParamNames, cf.NumParams)
 }
 
 type Closure struct {
@@ -425,7 +441,10 @@ func (cl *Closure) Type() ObjectType {
 	return CLOSURE_OBJ
 }
 func (cl *Closure) Inspect() string {
-	return fmt.Sprintf("Closure[%p]", cl)
+	if cl.Fn == nil {
+		return "fn(...)"
+	}
+	return cl.Fn.Inspect()
 }
 
 type Cell struct {
@@ -482,6 +501,9 @@ type ImportSpec struct {
 	Targets    []int
 	AliasIndex int
 	Alias      string
+	// Pos is the position of the import statement, for diagnostics
+	// such as missing-module errors reported by `zod check`.
+	Pos tk.Pos
 }
 
 func (s *ImportSpec) Type() ObjectType {

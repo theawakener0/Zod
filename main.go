@@ -24,32 +24,79 @@ const Banner = `
 
 var version = "v0.8.0"
 
+const usageText = `Zod - a friendly scripting language
+
+Usage:
+  zod [file] [args...]     Run a script, or start the REPL when no file is given
+  zod check <file>         Parse and compile a file without running it
+  zod help [topic]         Show help for a topic (Zodox, the built-in manual)
+
+Options:
+  -h, --help               Show this help
+  -v, --version            Show version
+
+Script arguments after the file (optionally after --) are available to the
+script via std/os args().
+`
+
 type cliOptions struct {
 	file        string
+	scriptArgs  []string
 	showVersion bool
+	showHelp    bool
+	helpTopic   string
+	check       bool
+}
+
+func runOptions(file string, rest []string) cliOptions {
+	if len(rest) > 0 && rest[0] == "--" {
+		rest = rest[1:]
+	}
+	if len(rest) == 0 {
+		rest = nil
+	}
+	return cliOptions{file: file, scriptArgs: rest}
 }
 
 func parseArgs(args []string) (cliOptions, error) {
+	// Compatibility: --eng=vm used to be accepted before the file name.
+	if len(args) > 0 && args[0] == "--eng=vm" {
+		args = args[1:]
+	}
 	if len(args) == 0 {
 		return cliOptions{}, nil
 	}
 
 	first := args[0]
-	switch first {
-	case "-v", "--version":
+	switch {
+	case first == "-v" || first == "--version":
 		return cliOptions{showVersion: true}, nil
-	case "--eng=vm":
-		if len(args) > 1 {
-			return cliOptions{file: args[1]}, nil
-		}
-		return cliOptions{}, nil
-	case "--eng=eval":
+	case first == "-h" || first == "--help":
+		return cliOptions{showHelp: true}, nil
+	case first == "--eng=eval":
 		return cliOptions{}, fmt.Errorf("the eval engine was removed in %s; use the VM (default) or --eng=vm", version)
-	default:
-		if strings.HasPrefix(first, "--eng=") {
-			return cliOptions{}, fmt.Errorf("unknown engine %s (expected --eng=vm)", first)
+	case strings.HasPrefix(first, "--eng="):
+		return cliOptions{}, fmt.Errorf("unknown engine %s (expected --eng=vm)", first)
+	case first == "help":
+		opts := cliOptions{showHelp: true}
+		if len(args) > 1 {
+			opts.helpTopic = args[1]
 		}
-		return cliOptions{file: first}, nil
+		return opts, nil
+	case first == "check":
+		if len(args) < 2 {
+			return cliOptions{}, fmt.Errorf("check requires a file argument\nusage: zod check <file>")
+		}
+		return cliOptions{file: args[1], check: true}, nil
+	case first == "--":
+		if len(args) < 2 {
+			return cliOptions{}, fmt.Errorf("missing file argument after --")
+		}
+		return runOptions(args[1], args[2:]), nil
+	case strings.HasPrefix(first, "-") && first != "-":
+		return cliOptions{}, fmt.Errorf("unknown option %s\nrun 'zod --help' for usage", first)
+	default:
+		return runOptions(first, args[1:]), nil
 	}
 }
 
@@ -68,6 +115,22 @@ func run() int {
 		fmt.Printf("zod %s\n", version)
 		return 0
 	}
+	if opts.showHelp {
+		if opts.helpTopic != "" {
+			text, ok := obj.HelpText(opts.helpTopic)
+			if !ok {
+				fmt.Fprintf(os.Stderr, "zod help: no documentation for %q\n", opts.helpTopic)
+				if suggestion := obj.HelpSuggestion(opts.helpTopic); suggestion != "" {
+					fmt.Fprintf(os.Stderr, "did you mean %q? try: zod help %s\n", suggestion, suggestion)
+				}
+				return 1
+			}
+			fmt.Println(text)
+			return 0
+		}
+		fmt.Print(usageText)
+		return 0
+	}
 
 	defer obj.TermCleanup()
 
@@ -77,6 +140,14 @@ func run() int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
+		if opts.check {
+			if err := repl.Check(string(source), filepath.Dir(opts.file)); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			return 0
+		}
+		obj.ScriptArgs = opts.scriptArgs
 		err = repl.Execute(string(source), os.Stdout, filepath.Dir(opts.file))
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

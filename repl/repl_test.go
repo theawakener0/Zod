@@ -71,6 +71,20 @@ func TestExecuteInertErrorValue(t *testing.T) {
 	}
 }
 
+func TestExecuteFunctionEcho(t *testing.T) {
+	var out bytes.Buffer
+	err := Execute(`fn(a, b) { a + b }`, &out, ".")
+	if err != nil {
+		t.Fatalf("Execute(fn) err = %v, want nil", err)
+	}
+	if !strings.Contains(out.String(), "fn(a, b) { ... }") {
+		t.Fatalf("Execute(fn) out = %q, want to contain %q", out.String(), "fn(a, b) { ... }")
+	}
+	if strings.Contains(out.String(), "0x") {
+		t.Fatalf("Execute(fn) out = %q, must not leak a pointer", out.String())
+	}
+}
+
 func TestExecuteTrySwallows(t *testing.T) {
 	var out bytes.Buffer
 	err := Execute(`try(error("x"))`, &out, ".")
@@ -162,6 +176,42 @@ func TestNestedIndexAssign(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "5") {
 		t.Fatalf("out = %q, want to contain %q", out.String(), "5")
+	}
+}
+
+func TestCheck(t *testing.T) {
+	if err := Check(`let x = 1 + 2; println(x)`, "."); err != nil {
+		t.Errorf("Check(valid) err = %v, want nil", err)
+	}
+	if err := Check(`import "std/fmt" as fmt; fmt.println("hi")`, "."); err != nil {
+		t.Errorf("Check(stdlib import) err = %v, want nil", err)
+	}
+
+	err := Check("let x = \n", ".")
+	if err == nil {
+		t.Fatal("Check(parse error) err = nil, want non-nil")
+	}
+	if !strings.Contains(err.Error(), "Parse errors") {
+		t.Errorf("Check(parse error) err = %q, want to contain %q", err.Error(), "Parse errors")
+	}
+	if !strings.Contains(err.Error(), "1:") {
+		t.Errorf("Check(parse error) err = %q, want a line:col position", err.Error())
+	}
+
+	err = Check(`undefined_name + 1`, ".")
+	if err == nil {
+		t.Fatal("Check(compile error) err = nil, want non-nil")
+	}
+	if !strings.Contains(err.Error(), "identifier not found: undefined_name") {
+		t.Errorf("Check(compile error) err = %q, want identifier error", err.Error())
+	}
+
+	err = Check(`import "no/such/module_xyz" as m; m.f()`, ".")
+	if err == nil {
+		t.Fatal("Check(missing module) err = nil, want non-nil")
+	}
+	if !strings.Contains(err.Error(), "module not found") {
+		t.Errorf("Check(missing module) err = %q, want module-not-found", err.Error())
 	}
 }
 

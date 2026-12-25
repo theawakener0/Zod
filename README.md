@@ -104,6 +104,12 @@ zod file.zd
 Zod file.zd
 ```
 
+Other commands: `zod check file.zd` parses and compiles without running,
+`zod --help` shows usage, and `zod help <topic>` (or `/help <topic>` in
+the REPL, or `help("<topic>")` in code) opens Zodox, the built-in manual.
+Arguments after the script file (optionally after `--`) are passed to the
+script via `std/os` `args()`.
+
 ## Examples
 
 ### Hello, World!

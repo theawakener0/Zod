@@ -59,3 +59,29 @@ func TestStringHashKey(t *testing.T) {
 		t.Errorf("strings with same hash keys have different content")
 	}
 }
+
+func TestFunctionInspect(t *testing.T) {
+	tests := []struct {
+		fn       *CompiledFunction
+		expected string
+	}{
+		{&CompiledFunction{ParamNames: []string{"a", "b"}, NumParams: 2}, "fn(a, b) { ... }"},
+		{&CompiledFunction{ParamNames: []string{"x"}, NumParams: 1}, "fn(x) { ... }"},
+		{&CompiledFunction{NumParams: 0}, "fn() { ... }"},
+		{&CompiledFunction{NumParams: 2}, "fn(_, _) { ... }"},
+	}
+
+	for _, tt := range tests {
+		if tt.fn.Inspect() != tt.expected {
+			t.Errorf("CompiledFunction.Inspect() wrong. expected=%q, got=%q", tt.expected, tt.fn.Inspect())
+		}
+		cl := &Closure{Fn: tt.fn}
+		if cl.Inspect() != tt.expected {
+			t.Errorf("Closure.Inspect() wrong. expected=%q, got=%q", tt.expected, cl.Inspect())
+		}
+	}
+
+	if got := (&Closure{}).Inspect(); got != "fn(...)" {
+		t.Errorf("Closure with nil Fn: expected %q, got %q", "fn(...)", got)
+	}
+}
