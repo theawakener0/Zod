@@ -15,7 +15,13 @@ func NewServer() *Server { return &Server{store: NewStore()} }
 
 func (s *Server) Handler() prt.Handler {
 	return prt.Handler{
-
+			Initialize:             s.initialize,
+			Initialized:            s.initialized,
+			Shutdown:               s.shutdown,
+			SetTrace:               s.setTrace,
+			TextDocumentDidOpen:    s.didOpen,
+			TextDocumentDidChange:  s.didChange,
+			TextDocumentDidClose:   s.didClose,
 	}
 }
 
