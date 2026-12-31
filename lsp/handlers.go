@@ -1,7 +1,6 @@
 package lsp
 
 import (
-	"github.com/theawakener0/Zod/lsp"
 	"github.com/tliron/glsp"
 	prt "github.com/tliron/glsp/protocol_3_16"
 )
@@ -38,5 +37,49 @@ func (s *Server) initialized(ctx *glsp.Context, params *prt.InitializedParams) e
 func (s *Server) shutdown(ctx *glsp.Context) error { return nil }
 func (s *Server) setTrace(ctx *glsp.Context, params *prt.SetTraceParams) error { return nil }
 
+func (s *Server) didOpen(ctx *glsp.Context, params *prt.DidOpenTextDocumentParams) error {
+	uri := params.TextDocument.URI
+	text := params.TextDocument.Text
+	version := params.TextDocument.Version
+	s.store.Set(string(uri), text, version)
+	s.publicDiagnostics(ctx, string(uri), text)
+	return nil
+}
+
+func (s *Server) didChange(ctx *glsp.Context, params *prt.DidChangeTextDocumentParams) error {
+	uri := string(params.TextDocument.URI)
+	
+	if len(params.ContentChanges) == 0 {
+		return nil
+	}
+	change := params.ContentChanges[len(params.ContentChanges) - 1]
+	text, ok := change.(prt.TextDocumentContentChangeEvent)
+	if !ok {
+		panic("We're Fucked...")
+	}
+
+	s.store.Set(uri, text.Text, params.TextDocument.Version)
+	s.publicDiagnostics(ctx, uri, text.Text)
+	return nil
+}
+
+func (s *Server) didClose(ctx *glsp.Context, params *prt.DidChangeTextDocumentParams) error {
+	uri := string(params.TextDocument.URI)
+	s.store.Delete(uri)
+
+	ctx.Notify(prt.ServerTextDocumentPublishDiagnostics, prt.PublishDiagnosticsParams{
+		URI: prt.DocumentUri(uri),
+		Diagnostics: []prt.Diagnostic{},
+	})
+	return nil
+}
+
+func (s *Server) publicDiagnostics(ctx *glsp.Context, uri, source string) {
+	diags := Analyze(uri, source)
+	ctx.Notify(prt.ServerTextDocumentPublishDiagnostics, prt.PublishDiagnosticsParams{
+		URI: prt.DocumentUri(uri),
+		Diagnostics: diags,
+	})
+}
 
 
