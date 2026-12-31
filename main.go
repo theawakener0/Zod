@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/theawakener0/Zod/lsp"
 	obj "github.com/theawakener0/Zod/object"
 	"github.com/theawakener0/Zod/repl"
 )
@@ -29,6 +30,7 @@ const usageText = `Zod - a friendly scripting language
 Usage:
   zod [file] [args...]     Run a script, or start the REPL when no file is given
   zod check <file>         Parse and compile a file without running it
+  zod lsp                  Run the built-in language server over stdio
   zod help [topic]         Show help for a topic (Zodox, the built-in manual)
 
 Options:
@@ -46,6 +48,7 @@ type cliOptions struct {
 	showHelp    bool
 	helpTopic   string
 	check       bool
+	runLSP      bool
 }
 
 func runOptions(file string, rest []string) cliOptions {
@@ -88,6 +91,8 @@ func parseArgs(args []string) (cliOptions, error) {
 			return cliOptions{}, fmt.Errorf("check requires a file argument\nusage: zod check <file>")
 		}
 		return cliOptions{file: args[1], check: true}, nil
+	case first == "lsp":
+		return cliOptions{runLSP: true}, nil
 	case first == "--":
 		if len(args) < 2 {
 			return cliOptions{}, fmt.Errorf("missing file argument after --")
@@ -101,7 +106,7 @@ func parseArgs(args []string) (cliOptions, error) {
 }
 
 func main() {
-	installSignalCleanup()	
+	installSignalCleanup()
 	os.Exit(run())
 }
 
@@ -113,6 +118,13 @@ func run() int {
 	}
 	if opts.showVersion {
 		fmt.Printf("zod %s\n", version)
+		return 0
+	}
+	if opts.runLSP {
+		if err := lsp.RunStdio(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 		return 0
 	}
 	if opts.showHelp {

@@ -22,6 +22,7 @@ func TestParseArgs(t *testing.T) {
 		{name: "version short", args: []string{"-v"}, want: cliOptions{showVersion: true}},
 		{name: "check file", args: []string{"check", "a.zd"}, want: cliOptions{file: "a.zd", check: true}},
 		{name: "check without file", args: []string{"check"}, wantErr: "check requires a file argument"},
+		{name: "lsp command", args: []string{"lsp"}, want: cliOptions{runLSP: true}},
 		{name: "run file", args: []string{"a.zd"}, want: cliOptions{file: "a.zd"}},
 		{
 			name: "run file with args",

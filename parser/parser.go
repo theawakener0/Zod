@@ -17,7 +17,8 @@ type (
 type Parser struct {
 	l *lx.Lexer
 
-	errors []string
+	errors           []string
+	structuredErrors []Error
 
 	curToken  tk.Token
 	peekToken tk.Token
@@ -127,6 +128,30 @@ func (p *Parser) Errors() []string {
 	return p.errors
 }
 
+// Diagnostics returns parser errors with source positions and byte ranges.
+func (p *Parser) Diagnostics() []Error {
+	out := make([]Error, len(p.structuredErrors))
+	copy(out, p.structuredErrors)
+	return out
+}
+
+// addError records a parser error, preserving the historical string form in
+// Errors() while also storing a structured diagnostic with byte offsets.
+func (p *Parser) addError(tok tk.Token, msg string) {
+	p.errors = append(p.errors, p.withPos(tok, msg))
+	start := tok.Pos.Offset
+	length := len(tok.Literal)
+	if length == 0 && tok.Type != tk.EOF {
+		length = 1
+	}
+	p.structuredErrors = append(p.structuredErrors, Error{
+		Pos:     tok.Pos,
+		Start:   start,
+		End:     start + length,
+		Message: msg,
+	})
+}
+
 // withPos prefixes msg with tok's source position when known, e.g.
 // "2:9: expected next token to be ) instead".
 func (p *Parser) withPos(tok tk.Token, msg string) string {
@@ -138,7 +163,7 @@ func (p *Parser) withPos(tok tk.Token, msg string) string {
 
 func (p *Parser) peekError(tok tk.TokenType) {
 	msg := "expected next token to be " + string(tok) + ", got " + string(p.peekToken.Type) + " instead"
-	p.errors = append(p.errors, p.withPos(p.peekToken, msg))
+	p.addError(p.peekToken, msg)
 }
 
 func (p *Parser) nextToken() {
@@ -218,11 +243,11 @@ func (p *Parser) parseStatement() ast.Statement {
 		isPublic = true
 		p.nextToken()
 		if p.curTokenIs(tk.PUB) {
-			p.errors = append(p.errors, p.withPos(p.curToken, "double pub is not allowed"))
+			p.addError(p.curToken, "double pub is not allowed")
 			return nil
 		}
 		if p.curToken.Type != tk.LET && p.curToken.Type != tk.IDENT {
-			p.errors = append(p.errors, p.withPos(p.curToken, "pub can only be applied to let or := definitions"))
+			p.addError(p.curToken, "pub can only be applied to let or := definitions")
 			return nil
 		}
 	}
@@ -251,56 +276,56 @@ func (p *Parser) parseStatement() ast.Statement {
 			p.peekTokenIs(tk.MLTASSIGN) || p.peekTokenIs(tk.DIVASSIGN) ||
 			p.peekTokenIs(tk.MODASSIGN) {
 			if isPublic {
-				p.errors = append(p.errors, p.withPos(p.curToken, "pub can only be applied to let or := definitions"))
+				p.addError(p.curToken, "pub can only be applied to let or := definitions")
 				return nil
 			}
 			return p.parseCompoundAssignStatement()
 		} else if p.peekTokenIs(tk.ASSIGN) {
 			if isPublic {
-				p.errors = append(p.errors, p.withPos(p.curToken, "pub can only be applied to let or := definitions"))
+				p.addError(p.curToken, "pub can only be applied to let or := definitions")
 				return nil
 			}
 			return p.parseAssignStatement()
 		} else {
 			if isPublic {
-				p.errors = append(p.errors, p.withPos(p.curToken, "pub can only be applied to let or := definitions"))
+				p.addError(p.curToken, "pub can only be applied to let or := definitions")
 				return nil
 			}
 			return p.parseExpressionStatement()
 		}
 	case tk.RETURN:
 		if isPublic {
-			p.errors = append(p.errors, p.withPos(p.curToken, "pub can only be applied to let or := definitions"))
+			p.addError(p.curToken, "pub can only be applied to let or := definitions")
 			return nil
 		}
 		return p.parseReturnStatement()
 	case tk.BREAK:
 		if isPublic {
-			p.errors = append(p.errors, p.withPos(p.curToken, "pub can only be applied to let or := definitions"))
+			p.addError(p.curToken, "pub can only be applied to let or := definitions")
 			return nil
 		}
 		return p.parseBreakStatement()
 	case tk.CONTINUE:
 		if isPublic {
-			p.errors = append(p.errors, p.withPos(p.curToken, "pub can only be applied to let or := definitions"))
+			p.addError(p.curToken, "pub can only be applied to let or := definitions")
 			return nil
 		}
 		return p.parseContinueStatement()
 	case tk.IMPORT:
 		if isPublic {
-			p.errors = append(p.errors, p.withPos(p.curToken, "pub can only be applied to let or := definitions"))
+			p.addError(p.curToken, "pub can only be applied to let or := definitions")
 			return nil
 		}
 		return p.parseImportStatement()
 	case tk.FROM:
 		if isPublic {
-			p.errors = append(p.errors, p.withPos(p.curToken, "pub can only be applied to let or := definitions"))
+			p.addError(p.curToken, "pub can only be applied to let or := definitions")
 			return nil
 		}
 		return p.parseFromImportStatement()
 	default:
 		if isPublic {
-			p.errors = append(p.errors, p.withPos(p.curToken, "pub can only be applied to let or := definitions"))
+			p.addError(p.curToken, "pub can only be applied to let or := definitions")
 			return nil
 		}
 		return p.parseExpressionStatement()
@@ -529,7 +554,7 @@ func (p *Parser) parseIntegerLiteral() ast.Expression {
 	}
 	if err != nil {
 		msg := fmt.Sprintf("could not parse %q as integer", p.curToken.Literal)
-		p.errors = append(p.errors, p.withPos(p.curToken, msg))
+		p.addError(p.curToken, msg)
 
 		return nil
 	}
@@ -545,7 +570,7 @@ func (p *Parser) parseFloatLiteral() ast.Expression {
 	value, err := strconv.ParseFloat(p.curToken.Literal, 64)
 	if err != nil {
 		msg := fmt.Sprintf("could not parse %q as float", p.curToken.Literal)
-		p.errors = append(p.errors, p.withPos(p.curToken, msg))
+		p.addError(p.curToken, msg)
 
 		return nil
 	}
@@ -707,10 +732,10 @@ func (p *Parser) parseForExpression() ast.Expression {
 				}
 				return exp
 			}
-			p.errors = append(p.errors, p.withPos(p.curToken, "expected ; or ) in for clause"))
+			p.addError(p.curToken, "expected ; or ) in for clause")
 			return nil
 		} else {
-			p.errors = append(p.errors, p.withPos(p.curToken, "expected ; or ) in for clause"))
+			p.addError(p.curToken, "expected ; or ) in for clause")
 			return nil
 		}
 	}
@@ -734,7 +759,7 @@ func (p *Parser) parseForExpression() ast.Expression {
 			}
 			return exp
 		} else {
-			p.errors = append(p.errors, p.withPos(p.curToken, "expected ; or ) in for condition"))
+			p.addError(p.curToken, "expected ; or ) in for condition")
 			return nil
 		}
 	}
@@ -794,7 +819,7 @@ func (p *Parser) parseFunctionParameters() []*ast.Identifier {
 	p.nextToken()
 
 	if p.curToken.Type != tk.IDENT {
-		p.errors = append(p.errors, p.withPos(p.curToken, fmt.Sprintf("expected identifier in function parameters, got %s", p.curToken.Type)))
+		p.addError(p.curToken, fmt.Sprintf("expected identifier in function parameters, got %s", p.curToken.Type))
 	}
 	ident := &ast.Identifier{Token: p.curToken, Value: p.curToken.Literal}
 	identifiers = append(identifiers, ident)
@@ -804,7 +829,7 @@ func (p *Parser) parseFunctionParameters() []*ast.Identifier {
 		p.nextToken()
 
 		if p.curToken.Type != tk.IDENT {
-			p.errors = append(p.errors, p.withPos(p.curToken, fmt.Sprintf("expected identifier in function parameters, got %s", p.curToken.Type)))
+			p.addError(p.curToken, fmt.Sprintf("expected identifier in function parameters, got %s", p.curToken.Type))
 		}
 		nextIdent := &ast.Identifier{Token: p.curToken, Value: p.curToken.Literal}
 		identifiers = append(identifiers, nextIdent)
@@ -1005,7 +1030,7 @@ func (p *Parser) parseFromImportStatement() *ast.ImportStatement {
 
 func (p *Parser) noPrefixParseFnError(t tk.TokenType) {
 	msg := "no prefix parse function for " + string(t) + " found"
-	p.errors = append(p.errors, p.withPos(p.curToken, msg))
+	p.addError(p.curToken, msg)
 }
 
 func (p *Parser) curTokenIs(tok tk.TokenType) bool {

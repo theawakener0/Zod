@@ -50,6 +50,13 @@ type Compiler struct {
 	exports    map[string]int
 	allSymbols map[string]int
 
+	// ResolveModule and ModuleExports optionally override module lookup and
+	// export discovery for embedders such as the language server, which must
+	// see unsaved editor buffers. When nil, ResolveModulePath and
+	// CollectModuleExports are used.
+	ResolveModule func(baseDir, rawPath string) (string, error)
+	ModuleExports func(absPath string) (exports []string, all []string, err error)
+
 	// compileErr records the first operand/constant overflow found while
 	// emitting; Compile surfaces it as an error instead of silently
 	// truncating operands.
@@ -61,13 +68,9 @@ type Compiler struct {
 	curPos tk.Pos
 }
 
-// errorAt formats an error prefixed with pos when pos is valid.
+// errorAt returns a structured compiler error at pos.
 func (c *Compiler) errorAt(pos tk.Pos, format string, args ...any) error {
-	msg := fmt.Sprintf(format, args...)
-	if pos.Valid() {
-		return fmt.Errorf("%s: %s", pos, msg)
-	}
-	return fmt.Errorf("%s", msg)
+	return &Error{Pos: pos, Message: fmt.Sprintf(format, args...)}
 }
 
 type Bytecode struct {
@@ -1171,6 +1174,34 @@ func resolveStdModulePath(rel, baseDir string) (string, bool) {
 	return "", false
 }
 
+// IsStdlibPath reports whether path is a standard-library module, either an
+// embedded virtual path or a file under one of the on-disk stdlib lookup
+// directories. Editor tooling uses it to keep shipped modules read-only.
+func IsStdlibPath(path string) bool {
+	if path == "" {
+		return false
+	}
+	if zstdlib.IsVirtual(path) {
+		return true
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	for _, dir := range stdlibCandidateDirs(filepath.Dir(abs)) {
+		dirAbs, err := filepath.Abs(dir)
+		if err != nil {
+			dirAbs = filepath.Clean(dir)
+		}
+		rel, err := filepath.Rel(dirAbs, abs)
+		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
 func ResolveModulePath(baseDir, path string) (string, error) {
 	if strings.HasPrefix(path, "std/") {
 		rel := strings.TrimPrefix(path, "std/")
@@ -1279,7 +1310,11 @@ func (c *Compiler) compileImportStatement(node *ast.ImportStatement) error {
 		return c.errorAt(node.Token.Pos, "import only supported at top-level in VM")
 	}
 	rawPath := node.Path.Value
-	absPath, resolveErr := ResolveModulePath(c.BaseDir, rawPath)
+	resolve := ResolveModulePath
+	if c.ResolveModule != nil {
+		resolve = c.ResolveModule
+	}
+	absPath, resolveErr := resolve(c.BaseDir, rawPath)
 	specPath := rawPath
 	if resolveErr == nil {
 		specPath = absPath
@@ -1287,7 +1322,11 @@ func (c *Compiler) compileImportStatement(node *ast.ImportStatement) error {
 	if node.IsFrom && node.IsStar {
 		var names []string
 		if resolveErr == nil {
-			if ex, _, cerr := CollectModuleExports(absPath); cerr == nil {
+			collect := CollectModuleExports
+			if c.ModuleExports != nil {
+				collect = c.ModuleExports
+			}
+			if ex, _, cerr := collect(absPath); cerr == nil {
 				names = ex
 			}
 		}

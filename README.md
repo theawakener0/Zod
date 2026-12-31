@@ -110,6 +110,40 @@ the REPL, or `help("<topic>")` in code) opens Zodox, the built-in manual.
 Arguments after the script file (optionally after `--`) are passed to the
 script via `std/os` `args()`.
 
+### Editor support (LSP)
+
+Zod ships a zero-config, built-in language server over stdio:
+
+```sh
+zod lsp     # if installed with the install script
+Zod lsp     # if installed with go install (github.com/theawakener0/Zod)
+zod-lsp     # standalone binary, also installed by go install
+```
+
+It reuses the parser, compiler, and module resolver directly, so diagnostics
+match `zod check` while staying responsive as you type. Supported features:
+
+- Parser, compiler, and import diagnostics (with quick fixes such as renaming
+  a typo or making an imported binding `pub`)
+- Hover documentation from Zodox, including builtins, declarations, and modules
+- Scope-aware completion, module member completion, and import path completion
+- Go to definition, find references, document symbols, and workspace symbols
+- Rename (including across open files and `from` imports)
+- Signature help, document links, semantic tokens, and folding ranges
+
+Point any LSP client at `zod lsp` for a workspace containing `.zd` files. Open
+editor buffers are used for cross-file features without requiring a save.
+Standard library modules resolve from the embedded stdlib. For example, with
+Neovim's built-in LSP client:
+
+```lua
+vim.lsp.start({
+  name = "zod",
+  cmd = { "zod", "lsp" },
+  root_dir = vim.fs.dirname(vim.fs.find({ "*.zd" }, { upward = true })[1]) or vim.fn.getcwd(),
+})
+```
+
 ## Examples
 
 ### Hello, World!
