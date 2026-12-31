@@ -23,7 +23,7 @@ const Banner = `
                                             ▀▀▀  
 `
 
-var version = "v0.8.0"
+var version = "v0.8.5"
 
 const usageText = `Zod - a friendly scripting language
 
